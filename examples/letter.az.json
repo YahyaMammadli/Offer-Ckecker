@@ -1,0 +1,21 @@
+{
+  "name": "Ad Soyad",
+  "contacts": ["you@example.com", "Şəhər"],
+  "subject": "“{title}” vakansiyası üzrə müraciət – {name}",
+  "greeting": "Salam,",
+  "employer": "{company} tərəfindən elan olunan ",
+  "and": "və",
+  "letter_skills": ["C#", ".NET", "ASP.NET", "Web API", "MVC", "Entity Framework", "SQL", "REST API", "Git"],
+  "paragraphs": [
+    { "text": "{employer}“{title}” vakansiyasına müraciət edirəm. {projects}" },
+    { "when": "skills", "text": "Elanınızda qeyd olunan {skills} mənim texniki bacarıqlarım sırasındadır." },
+    { "when": "intern", "text": "Əsas məqsədim biliklərimi real layihələr üzərində praktiki təcrübəyə çevirməkdir." },
+    { "when": "not_intern", "text": "Kommersiya təcrübəm hələ yoxdur, buna görə təcrübəçi formatında başlamağa da hazıram." },
+    { "text": "Vaxt ayırdığınız üçün təşəkkür edirəm. CV-mi əlavə edirəm." }
+  ],
+  "projects": [
+    { "text": "C# və ASP.NET Core ilə Web API hazırlamışam." },
+    { "text": "ASP.NET Core MVC, Entity Framework və SQL Server ilə veb tətbiq hazırlamışam." }
+  ],
+  "closing": "Hörmətlə,"
+}

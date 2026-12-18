@@ -1,0 +1,48 @@
+{
+  "greenhouse": [
+    "jetbrains",
+    "gitlab",
+    "canonical",
+    "wolt",
+    "wise",
+    "n26",
+    "hellofresh",
+    "celonis",
+    "adyen",
+    "duolingo",
+    "cloudflare",
+    "datadog",
+    "elastic",
+    "mongodb",
+    "trustpilot",
+    "wargamingen",
+    "avepoint",
+    "stripe"
+  ],
+  "lever": [
+    "veeva",
+    "palantir",
+    "ciandt",
+    "octoenergy",
+    "binance",
+    "zopa",
+    "finn",
+    "sysdig",
+    "contentsquare",
+    "superside"
+  ],
+  "ashby": [
+    "sitecore",
+    "lightspeedhq",
+    "n8n",
+    "deepl",
+    "bynder",
+    "qonto",
+    "supabase",
+    "elevenlabs",
+    "paddle",
+    "quantcast",
+    "linear",
+    "notion"
+  ]
+}

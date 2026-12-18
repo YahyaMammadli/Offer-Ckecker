@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Offer Checker</title>
+  <link rel="icon" href="icon.svg">
+  <link rel="stylesheet" href="style.css">
+  <script src="theme.js"></script>
+</head>
+<body>
+  <header class="top">
+    <h1>Offer Checker</h1>
+    <p id="run-info" class="muted" role="status"></p>
+    <div class="actions">
+      <button id="run" type="button" class="primary">Проверить сейчас</button>
+      <button id="theme" type="button"></button>
+    </div>
+  </header>
+  <nav id="tabs" class="tabs" aria-label="Разделы"></nav>
+  <p id="notice" class="notice" hidden></p>
+  <main id="main"></main>
+  <div id="toast" class="toast" role="alert" hidden></div>
+  <script src="app.js" type="module"></script>
+</body>
+</html>

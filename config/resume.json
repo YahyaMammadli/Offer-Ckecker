@@ -1,0 +1,36 @@
+{
+  "en": {
+    "headline_marker": ".NET Developer",
+    "headline": {
+      "intern": ".NET Back-End Developer Intern | C#, ASP.NET Web API & MVC",
+      "junior": "Junior .NET Back-End Developer | C#, ASP.NET Web API & MVC",
+      "open": ".NET Back-End Developer | C#, ASP.NET Web API & MVC"
+    },
+    "summary": "Summary",
+    "skills": "Skills",
+    "projects": "Projects",
+    "education": "Education",
+    "goal_marker": "Seeking an internship",
+    "goal": "Applying for the {title} role{employer} to use my skills in {skills}, collaborate with an experienced team and grow as a back-end developer.",
+    "employer": " at {company}",
+    "focus_skills": ["C#", "ASP.NET", "Web API", "MVC", "Entity Framework", "SQL", "REST API", "PostgreSQL", "Multithreading"],
+    "default_focus": ["C#", "ASP.NET", "SQL"]
+  },
+  "az": {
+    "headline_marker": ".NET Developer",
+    "headline": {
+      "intern": ".NET Back-End Developer (Təcrübəçi) | C#, ASP.NET Web API & MVC",
+      "junior": "Junior .NET Back-End Developer | C#, ASP.NET Web API & MVC",
+      "open": ".NET Back-End Developer | C#, ASP.NET Web API & MVC"
+    },
+    "summary": "Xülasə",
+    "skills": "Bacarıqlar",
+    "projects": "Layihələr",
+    "education": "Təhsil",
+    "goal_marker": "Təcrübə qazanmaq",
+    "goal": "{employer}“{title}” mövqeyində {skills} üzrə biliklərini tətbiq etmək, təcrübəli komanda ilə işləmək və back-end tərtibatçı kimi inkişaf etmək istəyir.",
+    "employer": "{company} tərəfindən elan olunan ",
+    "focus_skills": ["C#", "ASP.NET", "Web API", "MVC", "Entity Framework", "SQL", "REST API", "Multithreading"],
+    "default_focus": ["C#", "ASP.NET", "SQL"]
+  }
+}
