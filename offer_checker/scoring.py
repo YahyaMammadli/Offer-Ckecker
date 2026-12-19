@@ -36,7 +36,6 @@ TESTING = re.compile(
     r"|тестировщи|тестирован|тестувальник|тестуванн",
     re.I,
 )
-SOFTWARE = re.compile(r"software|back-?\s?end|full-?\s?stack|web dev|proqram(çı|laş)|программист|разработчик", re.I)
 YEARS = re.compile(
     r"(?<!\d)(\d{1,2})(?:[.,]\d)?\s*\+?\s*(?:(?:-|–|to|ilə|до)\s*\d{1,2}\s*\+?\s*|ildən\s+\d{1,2}\s+)?"
     r"(?:years?|yrs?|il(?:lik|dən)?|лет|года?|років|роки)(?!\w)",
@@ -87,7 +86,6 @@ CHANCE_LEVEL = {"intern": 1.0, "junior": 0.6, "open": 0.4, "senior": 0.15}
 IMPLIED_YEARS = {"senior": 4, "middle": 2}
 MIDDLE = re.compile(r"\b(middle|mid|mid-level|intermediate)\b", re.I)
 MIN_REQUIREMENTS = 4
-NEAR_MATCH = 60
 CHANCE_PLACE = {"home": 0.55, "remote": 0.22, "relocation": 0.14}
 
 
@@ -163,9 +161,11 @@ def years_needed(vacancy: Vacancy, level: str) -> int:
 
 def find_blockers(vacancy: Vacancy, result: Analysis, text: str) -> list[str]:
     blockers = []
-    internship = INTERN.search(vacancy.title) and (result.dotnet or SOFTWARE.search(vacancy.title))
+    internship = INTERN.search(vacancy.title) and result.dotnet
     if not (DEVELOPER.search(vacancy.title) or internship):
         blockers.append("Не IT-должность")
+    if not result.dotnet:
+        blockers.append("В вакансии нет C# или .NET")
     if TESTING.search(vacancy.title):
         blockers.append("QA и тестирование: на такие вакансии не откликаемся")
     if CITIZENS_ONLY.search(text):
@@ -190,7 +190,7 @@ def has_enough_requirements(result: Analysis) -> bool:
 
 def decide(result: Analysis, min_match: int) -> str:
     wanted = has_enough_requirements(result) and result.score >= min_match
-    return "match" if wanted or (result.level == "intern" and result.dotnet) else "near"
+    return "match" if wanted or result.level == "intern" else "near"
 
 
 def analyze(vacancy: Vacancy, min_match: int = 75) -> Analysis:
@@ -236,17 +236,13 @@ def analyze(vacancy: Vacancy, min_match: int = 75) -> Analysis:
         result.cons.append("Возможно, просят особую тему письма: проверьте текст вакансии")
 
     blockers = find_blockers(vacancy, result, text)
-    internship = result.level == "intern" and (result.dotnet or bool(SOFTWARE.search(vacancy.title)))
-    enough = has_enough_requirements(result)
-    if not blockers and not (result.dotnet or internship or (enough and result.score >= NEAR_MATCH)):
-        blockers.append("Мало совпадений с CV")
     if blockers:
         result.cons = blockers + result.cons
         return result
 
     factor = CHANCE_LEVEL[result.level] * CHANCE_PLACE[result.place]
     result.chance = max(1, min(60, round(result.score * factor)))
-    if not enough:
+    if not has_enough_requirements(result):
         result.cons.append("В тексте мало требований, процент неточный")
     result.decision = decide(result, min_match)
     return result

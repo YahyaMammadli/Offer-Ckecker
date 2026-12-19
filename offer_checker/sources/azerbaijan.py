@@ -10,7 +10,7 @@ from .base import Source, job_posting
 
 QUERIES = [
     "developer", "proqramçı", "proqramlaşdırma", "backend", "software", "intern", "təcrübəçi", "təcrübə proqramı",
-    "frontend", "full stack", "react", "python", "mobile",
+    "full stack", ".net", "c#",
 ]
 
 

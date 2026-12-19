@@ -2,7 +2,7 @@
 
 [![Tests](https://github.com/YahyaMammadli/Offer-Ckecker/actions/workflows/tests.yml/badge.svg)](https://github.com/YahyaMammadli/Offer-Ckecker/actions/workflows/tests.yml)
 
-A local program that looks for C# / .NET back-end internships and other IT jobs that fit your CV every day, compares each vacancy with the CV, prepares a tailored resume and a cover letter, and shows the whole history in a simple web page.
+A local program that looks for C# / .NET internships and jobs every day, compares each vacancy with the CV, prepares a tailored resume and a cover letter, and shows the whole history in a simple web page.
 
 Everything runs on your own computer. Nothing is sent to an employer until you press **Отправить** (you can turn on sending without review in the settings).
 
@@ -10,13 +10,13 @@ Everything runs on your own computer. Nothing is sent to an employer until you p
 
 1. Checks 14 job sources once a day.
 2. Counts how many requirements of each vacancy are in the CV, as a percentage.
-3. Prepares an application for any IT position that matches by 75% or more (the limit is in the settings), and for every open C# / .NET internship.
+3. Takes only vacancies that mention C# or .NET. Prepares an application when 75% or more matches (the limit is in the settings), and for every open C# / .NET internship.
 4. An application is a tailored resume (DOCX and PDF) and a cover letter.
 5. Shows the report: where you applied, the vacancy, the match, the chance, the resume, the letter, the result.
 6. Reads the replies of employers in your mailbox, links each one to its application and fills in the result: rejection, interview, offer.
 7. Shows which sites give the most suitable vacancies.
 
-Vacancies a little below the limit go to **Почти подходят**, where one button prepares the application.
+C# / .NET vacancies below the limit go to **Почти подходят**, where one button prepares the application.
 
 ## Job sources
 
@@ -48,7 +48,7 @@ match = requirements found in the CV / all recognized requirements
 - English C1 counts as one requirement that is not met.
 - A posting with fewer than 4 recognized technologies is never prepared automatically, except C# / .NET internships.
 
-Always rejected: QA and testing jobs (by the title), expired postings, jobs whose main technology is not in the CV, remote jobs closed to other countries, jobs abroad without relocation or visa support, jobs for US citizens or with a security clearance, postings in German, French, Spanish or Portuguese.
+Always rejected: vacancies without C# or .NET, QA and testing jobs (by the title), expired postings, jobs whose main technology is not in the CV, remote jobs closed to other countries, jobs abroad without relocation or visa support, jobs for US citizens or with a security clearance, postings in German, French, Spanish or Portuguese.
 
 The chance is the match multiplied by a factor for the level and the place. It is a rule-based estimate that helps to sort vacancies, not a statistical forecast.
 

@@ -92,7 +92,7 @@ class Himalayas(Source):
     home = "https://himalayas.app"
     region = "Удалёнка"
     queries = [".net intern", "c# intern", "asp.net", ".net junior", "software engineer intern", "backend intern",
-               "react developer", "full stack developer", "python developer"]
+               "full stack .net"]
 
     def fetch(self, client, known):
         for query in self.queries:
@@ -196,7 +196,7 @@ class Djinni(Source):
     home = "https://djinni.co"
     region = "Украина и удалёнка"
     queries = [{"primary_keyword": ".NET"}, {"primary_keyword": ".NET", "exp_level": "no_exp"},
-               {"primary_keyword": "Fullstack"}, {"primary_keyword": "JavaScript"}]
+               {"primary_keyword": "Fullstack"}]
 
     def fetch(self, client, known):
         for params in self.queries:

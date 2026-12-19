@@ -15,13 +15,26 @@ def test_local_internship_matches(vacancy):
 REACT = "React, TypeScript, JavaScript, Node.js, PostgreSQL, Git and REST API for our team."
 
 
-def test_any_position_matches_by_requirements(vacancy):
-    react = vacancy(title="React Developer", description=f"You will work with {REACT}")
+def test_any_position_with_dotnet_matches_by_requirements(vacancy):
+    react = vacancy(title="React Developer", description=f"You will work with C# and {REACT}")
     assert (analyze(react).decision, analyze(react).score) == ("match", 100)
-    harder = vacancy(title="React Developer", description=f"{REACT} Docker, AWS, Kafka and 2 years of experience.")
-    assert analyze(harder).score == 58
-    assert analyze(harder).decision == "reject"
-    assert analyze(harder, min_match=50).decision == "reject"
+    harder = vacancy(title="React Developer", description=f"C#, {REACT} Docker, AWS, Kafka and 2 years of experience.")
+    assert analyze(harder).score < 75
+    assert analyze(harder).decision == "near"
+    assert analyze(harder, min_match=50).decision == "match"
+
+
+@pytest.mark.parametrize("title", ["React Developer", "Software Engineer Intern", "Full-Stack Developer"])
+def test_dotnet_is_required(vacancy, title):
+    result = analyze(vacancy(title=title, description=f"You will work with {REACT}"), min_match=50)
+    assert (result.decision, result.score) == ("reject", 100)
+    assert result.cons[0] == "В вакансии нет C# или .NET"
+
+
+@pytest.mark.parametrize("name", ["C#", ".NET 8", "ASP.NET Core", "Entity Framework", "dotnet"])
+def test_dotnet_names(vacancy, name):
+    item = vacancy(title="Software Engineer Intern", description=f"Our team works with {name} and SQL.")
+    assert analyze(item).decision == "match"
 
 
 def test_threshold(vacancy):
@@ -48,7 +61,7 @@ def test_everyday_words_are_not_skills(vacancy):
 
 @pytest.mark.parametrize("changes", [
     {"title": "Java Developer", "description": REACT},
-    {"title": "Marketing Intern", "description": "Work with our software team."},
+    {"title": "Accountant", "description": "We use C#, SQL, Git and REST in our software."},
     {"title": "Software Developer Intern", "country": "", "location": "Berlin, Germany"},
     {"description": f"C# {REACT} US security clearance required."},
     {"expires_at": datetime.now() - timedelta(days=1)},
