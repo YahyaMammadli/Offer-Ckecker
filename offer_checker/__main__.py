@@ -4,7 +4,7 @@ import webbrowser
 
 import uvicorn
 
-from . import config, db, pipeline
+from . import config, db, inbox, pipeline
 from .sources import ALL_SOURCES
 
 ADDRESS = f"http://localhost:{config.APP_PORT}"
@@ -24,6 +24,7 @@ def main() -> None:
         db.initialize(ALL_SOURCES)
         pipeline.recover()
         pipeline.start(background=False)
+        inbox.check()
         return
     if "--open" in sys.argv:
         webbrowser.open(ADDRESS)

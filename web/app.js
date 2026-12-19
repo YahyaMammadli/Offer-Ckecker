@@ -2,12 +2,15 @@ const LISTS = {
   ready: { name: "К отправке", empty: "Готовых откликов нет. Программа сама готовит резюме и письмо, когда требования вакансии достаточно совпадают с CV. Посмотрите раздел «Почти подходят»: там вакансии, для которых отклик можно подготовить одной кнопкой." },
   near: { name: "Почти подходят", empty: "Сейчас таких вакансий нет." },
   sent: { name: "Отправлено", empty: "Вы ещё не отправили ни одного отклика." },
+  replies: { name: "Ответы", empty: "Ответов пока нет. Программа проверяет почту каждые 15 минут и показывает здесь письма работодателей." },
   skipped: { name: "Пропущено", empty: "Здесь появятся отклики, которые вы пропустили." },
   rejected: { name: "Отсеяно", empty: "Отсеянных вакансий нет." },
 };
 const PAGES = { ...LISTS, stats: { name: "Статистика" }, settings: { name: "Настройки" } };
 const STATUS = { ready: "Готов к отправке", sending: "Отправляется", sent: "Отправлен", failed: "Ошибка отправки", skipped: "Пропущен" };
 const OUTCOMES = { "": "Нет ответа", replied: "Ответили", interview: "Интервью", offer: "Оффер", rejected: "Отказ" };
+const REPLIES = { rejected: "Отказ", interview: "Приглашение на интервью", offer: "Оффер", replied: "Ответ", auto: "Автоответ: отклик получен", bounce: "Письмо не доставлено" };
+const MATCHED = { thread: "ответ на ваше письмо", address: "отправитель из той же компании", company: "найдено по названию компании, проверьте" };
 const LEVELS = { intern: "Стажировка", junior: "Junior", open: "Не указан", senior: "Выше Junior" };
 const LANGUAGES = { az: "азербайджанский", en: "английский" };
 const RUN_STATUS = { running: "Идёт", done: "Готово", failed: "Ошибка", interrupted: "Прервано" };
@@ -85,7 +88,8 @@ function confirmLeave() {
 
 async function loadSummary() {
   const summary = await api("summary");
-  const finished = state.summary?.running && !summary.running;
+  const previous = state.summary;
+  const finished = previous?.running && !summary.running;
   state.summary = summary;
   const run = summary.last_run;
   document.getElementById("run-info").textContent = summary.running
@@ -93,10 +97,13 @@ async function loadSummary() {
     : run ? `Последняя проверка: ${date(run.StartedAt, true)}${run.Status === "done" ? "" : `, ${(RUN_STATUS[run.Status] || run.Status).toLowerCase()}`}` : "Проверок ещё не было";
   document.getElementById("run").disabled = summary.running;
   const notice = document.getElementById("notice");
-  notice.hidden = summary.mail_ready;
-  notice.textContent = "Почта не подключена, письма пока не отправляются. Впишите SMTP_USER и SMTP_PASSWORD в файл .env и перезапустите программу.";
+  notice.hidden = summary.mail_ready && !summary.inbox_error;
+  notice.textContent = summary.inbox_error || "Почта не подключена, письма не отправляются и ответы не читаются. Впишите SMTP_USER и SMTP_PASSWORD в файл .env и перезапустите программу.";
+  document.title = summary.unread ? `(${summary.unread}) Offer Checker` : "Offer Checker";
   renderTabs();
-  if (finished && !state.dirty) await renderPage();
+  const newReplies = previous && summary.unread > previous.unread;
+  if (newReplies) toast(`Новые ответы работодателей: ${summary.unread}`);
+  if ((finished || (newReplies && state.page === "replies")) && !state.dirty) await renderPage();
 }
 
 function renderTabs() {
@@ -105,7 +112,7 @@ function renderTabs() {
     type: "button",
     "aria-current": state.page === code ? "page" : undefined,
     onclick: () => openPage(code),
-  }, code in LISTS && state.summary ? `${page.name} (${state.summary.counts[code]})` : page.name)));
+  }, code in LISTS && state.summary ? `${page.name} (${state.summary.counts[code]}${code === "replies" && state.summary.unread ? `, новых: ${state.summary.unread}` : ""})` : page.name)));
 }
 
 async function openPage(page, selected = null) {
@@ -169,6 +176,10 @@ async function listPage() {
     if (state.selected !== id) return;
     area.replaceChildren(detail(data, () => split.classList.remove("open")));
     split.classList.toggle("open", open);
+    if (data.replies.some((reply) => !reply.IsRead) && (open || state.page === "replies")) {
+      await api(`applications/${data.application.Id}/read`, "POST");
+      await loadSummary();
+    }
     if (open && matchMedia("(max-width: 860px)").matches) window.scrollTo(0, 0);
   }
 
@@ -195,19 +206,29 @@ async function listPage() {
   split.append(el("div", { class: "side" }, list, total, more), area);
   const first = state.selected ?? data?.items[0]?.Id;
   if (first) await show(first, state.selected !== null);
-  return [el("div", { class: "filters" }, source, search), split];
+  const mail = state.page === "replies" && state.summary.mail_ready && el("button", {
+    type: "button",
+    onclick: (event) => act(event.currentTarget, async () => {
+      const { added } = await api("inbox/check", "POST");
+      toast(added ? `Новых писем: ${added}` : "Новых писем нет");
+      await refresh();
+    }),
+  }, "Проверить почту");
+  const checked = mail && state.summary.inbox_checked_at && el("span", { class: "muted" }, `Почта проверена ${date(state.summary.inbox_checked_at, true)}`);
+  return [el("div", { class: "filters" }, source, search, mail || "", checked || ""), split];
 }
 
 function row(item, show) {
   const label = item.Status === "failed" ? "Ошибка отправки" : item.Status === "sent" ? `Отправлено ${date(item.SentAt)}` : null;
   const outcome = item.Status === "sent" && item.Outcome ? OUTCOMES[item.Outcome] : null;
+  const reply = item.LastReply ? `${item.Unread ? "Новый ответ" : "Ответ"} ${date(item.LastReply)}` : null;
   return el("button", {
     type: "button", class: "item", "data-id": String(item.Id),
     onclick: () => show(item.Id).catch((error) => toast(error.message)),
   },
   el("strong", {}, item.Title),
   item.Chance > 0 && el("span", { class: "chance", title: "Совпадение требований с CV" }, `${item.MatchScore}%`),
-  el("small", {}, [item.Chance > 0 && `Шанс ${item.Chance}%`, item.Company || "Компания не указана", item.Source, label, outcome].filter(Boolean).join(" · ")));
+  el("small", {}, [item.Chance > 0 && `Шанс ${item.Chance}%`, item.Company || "Компания не указана", item.Source, label, reply, outcome].filter(Boolean).join(" · ")));
 }
 
 function facts(entries) {
@@ -219,7 +240,7 @@ function bullets(title, items) {
   return items.length ? el("section", {}, el("h3", {}, title), el("ul", {}, items.map((item) => el("li", {}, item)))) : null;
 }
 
-function detail({ vacancy, application }, close) {
+function detail({ vacancy, application, replies }, close) {
   const analysis = vacancy.Analysis;
   const breakdown = Object.entries(analysis.breakdown).filter(([, value]) => value).map(([name, value]) => `${name}: ${value}`);
   const duplicate = vacancy.Decision === "duplicate" && el("p", { class: "muted" }, "Такая же вакансия этой компании уже есть в списке.");
@@ -229,6 +250,7 @@ function detail({ vacancy, application }, close) {
       el("p", { class: "muted" }, [vacancy.Company || "Компания не указана", vacancy.Location].filter(Boolean).join(", ")),
       el("p", {}, webLink(vacancy.Url, `Открыть вакансию на ${vacancy.Source}`))),
     duplicate,
+    replies.length > 0 && repliesBlock(replies),
     facts([
       ["Оценка шанса", vacancy.Chance ? `${vacancy.Chance}%` : "", true],
       ["Совпадение требований", `${vacancy.MatchScore}%`, true],
@@ -240,6 +262,15 @@ function detail({ vacancy, application }, close) {
     el("p", { class: "muted" }, `Требования (${breakdown.join(", ") || "не распознаны"}). Каждый год нужного опыта считается как одно невыполненное требование. Шанс рассчитан по правилам программы, это ориентир, а не точный прогноз.`),
     application ? applicationBlock(vacancy, application) : prepareBlock(vacancy),
     el("details", {}, el("summary", {}, "Текст вакансии"), el("p", { class: "description" }, vacancy.Description || "Текст не указан")));
+}
+
+function repliesBlock(replies) {
+  return el("section", { class: "replies" }, el("h3", {}, "Ответы работодателя"), replies.map((reply) => el("article", { class: "reply" },
+    el("p", {}, el("strong", { class: ["rejected", "bounce"].includes(reply.Kind) ? "bad" : ["interview", "offer"].includes(reply.Kind) ? "good" : undefined }, REPLIES[reply.Kind]),
+      el("span", { class: "muted" }, ` · ${date(reply.ReceivedAt, true)}`)),
+    el("p", { class: "muted" }, `${reply.FromName ? `${reply.FromName}, ` : ""}${reply.FromEmail}. ${MATCHED[reply.MatchedBy]}`),
+    el("p", {}, reply.Subject || "Без темы"),
+    el("p", { class: "description" }, reply.Body || "Текст письма пуст, откройте его в почте."))));
 }
 
 function prepareBlock(vacancy) {
@@ -344,7 +375,7 @@ function applicationBlock(vacancy, application) {
       ["Способ", application.Status === "sent" ? (application.Method === "email" ? "Письмо" : "Форма на сайте") : ""],
     ]),
     application.Error && el("p", { class: "bad" }, application.Error),
-    application.Status === "sent" && el("label", { class: "field" }, el("span", {}, "Результат"), outcome),
+    application.Status === "sent" && el("label", { class: "field" }, el("span", {}, "Результат. Определяется по ответу, можно исправить"), outcome),
     editable && hint,
     buttons.length > 0 && el("div", { class: "actions" }, buttons),
     el("section", {}, el("h3", {}, `Письмо, ${LANGUAGES[application.LetterLanguage]}`),

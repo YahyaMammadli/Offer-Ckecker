@@ -88,3 +88,22 @@ CREATE TABLE dbo.Settings (
     Name NVARCHAR(60) PRIMARY KEY,
     Value NVARCHAR(400) NOT NULL
 );
+
+IF COL_LENGTH('dbo.Applications', 'MessageId') IS NULL
+ALTER TABLE dbo.Applications ADD MessageId NVARCHAR(300) NOT NULL DEFAULT '';
+
+IF OBJECT_ID('dbo.Replies') IS NULL
+CREATE TABLE dbo.Replies (
+    Id INT IDENTITY PRIMARY KEY,
+    ApplicationId INT NOT NULL REFERENCES dbo.Applications(Id),
+    MessageId NVARCHAR(300) NOT NULL UNIQUE,
+    FromEmail NVARCHAR(200) NOT NULL,
+    FromName NVARCHAR(200) NOT NULL,
+    Subject NVARCHAR(400) NOT NULL,
+    Body NVARCHAR(MAX) NOT NULL,
+    ReceivedAt DATETIME2(0) NOT NULL,
+    Kind NVARCHAR(20) NOT NULL,
+    MatchedBy NVARCHAR(20) NOT NULL,
+    IsRead BIT NOT NULL DEFAULT 0,
+    INDEX IX_Replies_Application (ApplicationId)
+);

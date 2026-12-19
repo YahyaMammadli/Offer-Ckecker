@@ -11,7 +11,8 @@ Everything runs on your own computer. Nothing is sent to an employer until you p
 3. Prepares an application for any IT position that matches by 75% or more (the limit is in the settings), and for every open C# / .NET internship.
 4. An application is a tailored resume (DOCX and PDF) and a cover letter.
 5. Shows the report: where you applied, the vacancy, the match, the chance, the resume, the letter, the result.
-6. Shows which sites give the most suitable vacancies.
+6. Reads the replies of employers in your mailbox, links each one to its application and fills in the result: rejection, interview, offer.
+7. Shows which sites give the most suitable vacancies.
 
 Vacancies a little below the limit go to **Почти подходят**, where one button prepares the application.
 
@@ -74,14 +75,26 @@ Copy-Item .env.example .env
 
 ### Email
 
-The program sends letters through SMTP. For Gmail, turn on 2-Step Verification, create an app password at <https://myaccount.google.com/apppasswords> and write it in `.env`:
+The program sends letters through SMTP and reads replies through IMAP with the same account. For Gmail, turn on 2-Step Verification, create an app password at <https://myaccount.google.com/apppasswords> and write it in `.env`:
 
 ```
 SMTP_USER=you@gmail.com
 SMTP_PASSWORD=your app password
 ```
 
-Restart the program after changing `.env`.
+For another mail service, also change `SMTP_HOST`, `SMTP_PORT`, `IMAP_HOST` and `IMAP_PORT`. Restart the program after changing `.env`.
+
+### Replies
+
+The mailbox is checked every 15 minutes while the program is running, or with the button **Проверить почту** in **Ответы**. A letter is linked to an application when it:
+
+1. answers the letter sent by the program, or
+2. comes from the same address or company domain, or
+3. names the company and looks like a letter about a job. This is for applications sent through a form, and the page asks you to check the link.
+
+The kind of reply is found by key phrases in Azerbaijani, Russian and English, so it can be wrong. You can correct the result by hand. If a letter could not be delivered, the application returns to **К отправке** with an error.
+
+The mailbox is opened for reading only: nothing is deleted, moved or marked as read. The program looks at the headers of recent letters and opens the text only of letters linked to an application and of delivery failure notices. Only linked letters are saved in the database. The program never answers employers.
 
 ## Running
 
@@ -117,6 +130,7 @@ offer_checker/
   letters.py        cover letters from templates
   applications.py   preparing, editing and sending applications
   mailer.py         SMTP
+  inbox.py          replies from the mailbox, IMAP
   pipeline.py       daily check
   db.py, schema.sql SQL Server
   main.py           FastAPI
@@ -132,7 +146,7 @@ tests/              tests
 .venv\Scripts\python -m pytest
 ```
 
-The tests use a separate database, `OfferCheckerTest`, and never send real email.
+The tests use a separate database, `OfferCheckerTest`, and never send real email or open the real mailbox.
 
 ## Privacy
 

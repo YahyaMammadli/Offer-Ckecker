@@ -12,7 +12,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from . import applications, config, db, pipeline
+from . import applications, config, db, inbox, pipeline
 from .sources import ALL_SOURCES
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
@@ -23,12 +23,15 @@ VIEWS = {
     "ready": "a.Status IN ('ready', 'sending', 'failed')",
     "near": "a.Id IS NULL AND v.Decision IN ('near', 'match')",
     "sent": "a.Status = 'sent'",
+    "replies": "p.Total > 0",
     "skipped": "a.Status = 'skipped'",
     "rejected": "a.Id IS NULL AND v.Decision IN ('reject', 'duplicate')",
 }
 JOINS = (
     "FROM Vacancies v JOIN Sources s ON s.Id = v.SourceId "
     "LEFT JOIN Applications a ON a.VacancyId = v.Id "
+    "OUTER APPLY (SELECT COUNT(*) AS Total, SUM(CASE WHEN r.IsRead = 0 THEN 1 ELSE 0 END) AS Unread, "
+    "MAX(r.ReceivedAt) AS LastReply FROM Replies r WHERE r.ApplicationId = a.Id) p "
 )
 
 
@@ -62,6 +65,8 @@ async def daily_schedule() -> None:
         try:
             if not pipeline.is_running() and await run_in_threadpool(pipeline.is_due, datetime.now()):
                 await run_in_threadpool(pipeline.start)
+            if inbox.is_due(datetime.now()):
+                await run_in_threadpool(inbox.check)
         except Exception:
             log.exception("Schedule check failed")
         await asyncio.sleep(60)
@@ -114,6 +119,9 @@ def summary():
         "running": pipeline.is_running(),
         "mail_ready": config.mail_ready(),
         "mail_user": config.SMTP_USER,
+        "unread": db.query_one("SELECT COUNT(*) AS Total FROM Replies WHERE IsRead = 0")["Total"],
+        "inbox_checked_at": inbox.state["checked_at"],
+        "inbox_error": inbox.state["error"],
         "sources": db.query("SELECT Code, Name FROM Sources ORDER BY Id"),
     }
 
@@ -130,11 +138,13 @@ def vacancies(view: str = "ready", source: str = "", search: str = "", offset: i
         conditions.append("(CHARINDEX(?, v.Title) > 0 OR CHARINDEX(?, v.Company) > 0)")
         params += [search.strip(), search.strip()]
     where = " AND ".join(conditions)
-    order = "a.SentAt DESC" if view == "sent" else "v.Chance DESC, v.MatchScore DESC, v.Id DESC"
+    orders = {"sent": "a.SentAt DESC", "replies": "p.LastReply DESC"}
+    order = orders.get(view, "v.Chance DESC, v.MatchScore DESC, v.Id DESC")
     total = db.query_one(f"SELECT COUNT(*) AS Total {JOINS} WHERE {where}", *params)["Total"]
     items = db.query(
         "SELECT v.Id, v.Title, v.Company, v.Location, v.Url, v.Decision, v.MatchScore, v.Chance, v.PostedAt, "
-        "v.ExpiresAt, v.FirstSeenAt, s.Name AS Source, a.Id AS ApplicationId, a.Status, a.Method, a.SentAt, a.Outcome "
+        "v.ExpiresAt, v.FirstSeenAt, s.Name AS Source, a.Id AS ApplicationId, a.Status, a.Method, a.SentAt, a.Outcome, "
+        "p.LastReply, p.Unread "
         f"{JOINS} WHERE {where} ORDER BY {order} OFFSET ? ROWS FETCH NEXT 50 ROWS ONLY",
         *params, max(0, offset),
     )
@@ -153,7 +163,12 @@ def vacancy_detail(vacancy_id: int):
     application = db.query_one("SELECT * FROM Applications WHERE VacancyId = ?", vacancy_id)
     if application:
         application["Changes"] = json.loads(application["Changes"])
-    return {"vacancy": vacancy, "application": application}
+    replies = db.query(
+        "SELECT r.* FROM Replies r JOIN Applications a ON a.Id = r.ApplicationId WHERE a.VacancyId = ? "
+        "ORDER BY r.ReceivedAt DESC",
+        vacancy_id,
+    )
+    return {"vacancy": vacancy, "application": application, "replies": replies}
 
 
 @app.post("/api/vacancies/{vacancy_id}/prepare")
@@ -183,6 +198,22 @@ def change_status(application_id: int, change: StatusChange):
 def change_outcome(application_id: int, change: OutcomeChange):
     applications.set_outcome(application_id, change.outcome)
     return {"ok": True}
+
+
+@app.post("/api/applications/{application_id}/read")
+def mark_replies_read(application_id: int):
+    db.execute("UPDATE Replies SET IsRead = 1 WHERE ApplicationId = ? AND IsRead = 0", application_id)
+    return {"ok": True}
+
+
+@app.post("/api/inbox/check")
+def check_inbox():
+    if not config.mail_ready():
+        raise HTTPException(409, "Почта не подключена: заполните SMTP_USER и SMTP_PASSWORD в файле .env")
+    added = inbox.check()
+    if inbox.state["error"]:
+        raise HTTPException(502, inbox.state["error"])
+    return {"added": added}
 
 
 @app.get("/api/applications/{application_id}/resume.{extension}")

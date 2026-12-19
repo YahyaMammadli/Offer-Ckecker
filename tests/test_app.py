@@ -1,7 +1,7 @@
 import pytest
 from fastapi.testclient import TestClient
 
-from offer_checker import applications, config, db, mailer, main, pipeline
+from offer_checker import applications, config, db, inbox, mailer, main, pipeline
 from offer_checker.sources.base import Source
 
 HEADERS = {"X-Offer-Checker": "1"}
@@ -30,6 +30,7 @@ def client(database, files, monkeypatch, vacancy):
     monkeypatch.setattr(pipeline, "ALL_SOURCES", [FakeSource, BrokenSource])
     monkeypatch.setattr(applications, "convert_to_pdf", lambda source, target: target.write_bytes(b"%PDF-1.4"))
     monkeypatch.setattr(pipeline, "is_due", lambda now: False)
+    monkeypatch.setattr(inbox, "is_due", lambda now: False)
     with TestClient(main.app, headers=HEADERS) as test_client:
         pipeline.start(background=False)
         yield test_client
@@ -40,7 +41,7 @@ def first(client, view):
 
 
 def test_run_fills_report_and_repeats_cleanly(client):
-    counts = {"ready": 1, "near": 1, "sent": 0, "skipped": 0, "rejected": 1}
+    counts = {"ready": 1, "near": 1, "sent": 0, "replies": 0, "skipped": 0, "rejected": 1}
     assert client.get("/api/summary").json()["counts"] == counts
     pipeline.start(background=False)
     assert client.get("/api/summary").json()["counts"] == counts

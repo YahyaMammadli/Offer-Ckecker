@@ -88,7 +88,10 @@ def send(application_id: int) -> None:
             "UPDATE Applications SET Status = 'failed', Error = ? WHERE Id = ?", str(error)[:1000], application_id
         )
         raise ActionError(f"Письмо не отправлено: {error}") from error
-    db.execute("UPDATE Applications SET Status = 'sent', SentAt = SYSDATETIME() WHERE Id = ?", application_id)
+    db.execute(
+        "UPDATE Applications SET Status = 'sent', SentAt = SYSDATETIME(), MessageId = ? WHERE Id = ?",
+        str(message["Message-ID"]), application_id,
+    )
 
 
 def mark(application_id: int, status: str) -> None:
