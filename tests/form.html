@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="az">
+<meta charset="utf-8">
+<title>Form</title>
+<body>
+<form></form>
+<pre id="result"></pre>
+<script src="../extension/form.js"></script>
+<script>
+const form = document.querySelector("form");
+let clicks = 0;
+let number = 0;
+
+function wrapper(label, required, inner, hidden) {
+  const box = document.createElement("div");
+  box.innerHTML = `<div class="InputWrapper-root"><label class="x-InputWrapper-label" ${required ? 'data-required="true"' : ""}>${label}${required ? "<span> *</span>" : ""}</label>${inner}</div>${hidden ? `<input type="hidden" name="${hidden}">` : ""}`;
+  return box;
+}
+const text = (name, label, required = true) => wrapper(label, required, `<input name="${name}">`);
+const area = (name, label, required = false) => wrapper(label, required, `<textarea name="${name}"></textarea>`);
+
+function list(name, label, options, { search = false, late = false } = {}) {
+  const id = `list-${number += 1}`;
+  const box = wrapper(label, true, `<input aria-haspopup="listbox" ${search ? "" : "readonly"}>`, name);
+  const [input, hidden] = box.querySelectorAll("input");
+  const menu = document.body.appendChild(Object.assign(document.createElement("div"), { id, hidden: true }));
+  const draw = (items) => menu.replaceChildren(...items.map(([value, title]) => {
+    const item = document.createElement("div");
+    item.setAttribute("role", "option");
+    item.setAttribute("value", value);
+    item.textContent = title;
+    item.onclick = () => { input.value = title; hidden.value = value; };
+    return item;
+  }));
+  if (!late) draw(options);
+  input.onclick = () => { input.setAttribute("aria-controls", id); menu.hidden = false; };
+  input.oninput = () => setTimeout(() => draw(options.filter(([, title]) => title.toLowerCase() === input.value.toLowerCase())), 600);
+  input.onblur = () => { menu.hidden = true; if (!hidden.value) input.value = ""; };
+  return box;
+}
+
+function day(name, label) {
+  const box = wrapper(label, true, "<input>", name);
+  const [input, hidden] = box.querySelectorAll("input");
+  input.onblur = () => {
+    const found = /^(\d\d)\/(\d\d)\/(\d{4})$/.exec(input.value);
+    hidden.value = found ? `${found[3]}-${found[2]}-${found[1]}` : "";
+  };
+  return box;
+}
+
+function rows(group, columns) {
+  const area = form.appendChild(document.createElement("div"));
+  const add = () => {
+    const index = area.children.length;
+    const row = area.appendChild(document.createElement("div"));
+    row.append(...columns(`${group}.${index}`));
+    const bar = row.appendChild(Object.assign(document.createElement("div"), { className: "justify-end" }));
+    area.querySelectorAll(".add").forEach((node) => node.remove());
+    const button = bar.appendChild(Object.assign(document.createElement("button"), { type: "button", className: "add", textContent: "Yeni" }));
+    button.onclick = () => setTimeout(add, 100);
+  };
+  add();
+}
+
+const LEVELS = [["native", "Ana dili"], ["intermediate", "Orta"]];
+const resume = wrapper("CV", true, '<input type="file"><input type="hidden" name="resume">');
+resume.querySelector("[type=file]").onchange = (event) => {
+  const file = event.target.files[0];
+  setTimeout(() => { resume.querySelector("[name=resume]").value = `${file.name}:${file.size}`; }, 300);
+};
+form.append(
+  resume, text("name.first", "Ad"), text("name.last", "Soyad"), text("name.father", "Ata adı"),
+  list("country", "Ölkə", [["AF", "Afghanistan"], ["AZ", "Azerbaijan"]], { search: true }),
+  list("birthCityId", "Şəhər", [["77", "İsmayıllı"], ["78", "Bakı"]], { search: true, late: true }),
+  day("dateOfBirth", "Doğum tarixi"), list("gender", "Cinsiyyət", [["0", "Kişi"], ["1", "Qadın"]]),
+  text("nationalId.finCode", "FİN kod"),
+);
+rows("languageSkills", (name) => [
+  list(`${name}.language`, "Dil", [["az", "Azərbaycan"], ["en", "İngilis"]], { search: true }),
+  list(`${name}.speaking`, "Danışıq", LEVELS),
+]);
+rows("educations", (name) => [
+  text(`${name}.institutionName`, "Müəssisə"),
+  wrapper("Davam edir", false, `<input type="checkbox" name="${name}.isCurrent">`),
+]);
+const yesNo = (index, label) => wrapper(`${index + 1}. ${label}`, true, ["yes", "no"].map((value) => `<input type="radio" name="questions.${index}.answer" value="${value}">`).join(""));
+form.append(
+  yesNo(0, "Qohumlarınız var?"), yesNo(1, "Müraciət etmisiniz?"), area("questions.2.answer", "3. Ümumi iş stajınız (il):", true),
+  wrapper("4. Kompüter üzrə biliyiniz:", true, '<label><input type="checkbox" value="a1">MS Office</label><label><input type="checkbox" value="a2">1C</label>'),
+  area("coverLetter", "Məktub"), wrapper("Razıyam", true, '<input type="checkbox" name="isGDPRAccepted">'),
+);
+const submit = form.appendChild(Object.assign(document.createElement("button"), { type: "submit", textContent: "Davam et" }));
+submit.onclick = (event) => { event.preventDefault(); clicks += 1; };
+form.querySelector('[name="name.last"]').value = "Mine";
+form.insertBefore(text("phoneNumber", "Telefon"), form.children[3]);
+const phone = form.querySelector('[name="phoneNumber"]');
+phone.value = "+994 __ ___ __ __";
+phone.onfocus = () => { phone.value = "+994 __ ___ __ __"; };
+
+const DATA = {
+  fields: {
+    "name.first": "Aysel", "name.last": "Other", phoneNumber: "501234567", country: "AZ", birthCityId: "bakı", dateOfBirth: "05/03/2001", gender: "1",
+    "languageSkills.0.language": "az", "languageSkills.0.speaking": "native",
+    "languageSkills.1.language": "en", "languageSkills.1.speaking": "intermediate",
+    "educations.0.institutionName": "ADU", "educations.0.isCurrent": true, coverLetter: "Salam,\n\nhello", unknown: "x",
+  },
+  rows: { languageSkills: 2, educations: 1 },
+  answers: [
+    { question: "qohumlarınız", answer: "no" }, { question: "İş stajınız", answer: "0" },
+    { question: "kompüter", answer: ["MS Office"] }, { question: "absent", answer: "yes" },
+  ],
+};
+
+(async () => {
+  const before = OfferForm.needsResume();
+  const attached = await OfferForm.attach(new File(["%PDF"], "cv.pdf", { type: "application/pdf" }));
+  const count = await OfferForm.fill(DATA);
+  const values = Object.fromEntries([...form.querySelectorAll("[name]")].filter((node) => node.type !== "radio" || node.checked)
+    .map((node) => [node.name, node.type === "checkbox" ? node.checked : node.value]));
+  const office = [...form.querySelectorAll('[value="a1"], [value="a2"]')].map((node) => node.checked);
+  const again = await OfferForm.fill(DATA);
+  document.getElementById("result").textContent = JSON.stringify({
+    before, attached, count, again, values, office, clicks, missing: OfferForm.missing(), step: OfferForm.step(),
+  });
+})();
+</script>
+</body>
+</html>

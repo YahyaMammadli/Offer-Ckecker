@@ -98,6 +98,30 @@ The kind of reply is found by key phrases in Azerbaijani, Russian and English, s
 
 The mailbox is opened for reading only: nothing is deleted, moved or marked as read. The program looks at the headers of recent letters and opens the text only of letters linked to an application and of delivery failure notices. Only linked letters are saved in the database. The program never answers employers.
 
+### Glorri forms
+
+Many companies in Azerbaijan take applications only through a form on Glorri. The browser extension in `extension/` fills the form with your data. It never presses the buttons of the site: you check the answers, go through the steps, accept the terms and send the form yourself.
+
+1. Copy `examples/profile.json` to `private/profile.json` and fill it in. Leave a field empty to answer it by hand. Dates look like `2026-12-31`.
+2. In Chrome open `chrome://extensions`, turn on **Developer mode**, press **Load unpacked** and choose the `extension` folder.
+3. Open an application in **К отправке**, press **Заполнить анкету**, then **Заполнить** in the panel on the form. The next steps are filled as you open them.
+
+The panel lists required fields that are still empty. Text you typed yourself is not changed. If the form has a resume field, the tailored PDF is attached. **Настройки** shows what is missing in the profile.
+
+| Field | Values |
+| --- | --- |
+| `gender` | `male`, `female` |
+| `salary_type` | `net`, `gross` |
+| `marital_status` | `single`, `married`, `divorced`, `widowed`, `not_say` |
+| `military_status` | `served`, `not_served`, `exempt` |
+| `speaking`, `listening`, `reading`, `writing` | `elementary`, `intermediate`, `fluent`, `native` |
+| `level` in `education` | `highSchool`, `associate`, `asoc`, `bachelor`, `master`, `phd`, `doctorate` |
+| `relation` in `relatives` | `father`, `mother`, `wife`, `husband`, `sister`, `brother`, `son`, `daughter` |
+| `language`, countries | codes: `az`, `en`, `ru` and `AZ`, `TR`, `DE` |
+| `answers` | `question` is a part of the question text, `answer` is `yes`, `no`, a text or a list of choices |
+
+The extension works only with the program on port 8600.
+
 ## Running
 
 Double-click `start.bat`, or run:
@@ -133,12 +157,14 @@ offer_checker/
   applications.py   preparing, editing and sending applications
   mailer.py         SMTP
   inbox.py          replies from the mailbox, IMAP
+  forms.py          your data for application forms
   pipeline.py       daily check
   db.py, schema.sql SQL Server
   main.py           FastAPI
 web/                page, light and dark theme
+extension/          fills Glorri forms in Chrome
 config/             skills, companies, resume settings
-examples/           letter templates
+examples/           letter templates, data for forms
 tests/              tests
 .github/workflows/  tests on every push
 ```
@@ -149,16 +175,16 @@ tests/              tests
 .venv\Scripts\python -m pytest
 ```
 
-The tests use a separate database, `OfferCheckerTest`, and never send real email or open the real mailbox. Job sites, Microsoft Word and the mail servers are replaced with stand-ins, so no internet connection is needed. If SQL Server is not available on your computer, the tests that need it are skipped.
+The tests use a separate database, `OfferCheckerTest`, and never send real email or open the real mailbox. Job sites, Microsoft Word and the mail servers are replaced with stand-ins, so no internet connection is needed. Form filling runs in headless Chrome on a copy of the form, `tests/form.html`. If SQL Server is not available on your computer, the tests that need it are skipped.
 
 GitHub Actions runs all tests on every push to `main` and on every pull request, on Python 3.12 and 3.14 with a temporary SQL Server 2022. There a missing database is an error, not a skip. The workflow is in `.github/workflows/tests.yml`.
 
 ## Privacy
 
-CV files, `private/`, `output/` and `.env` are ignored by git. The web page is available only on this computer.
+CV files, `private/`, `output/` and `.env` are ignored by git. The web page is available only on this computer. The data for forms stays in `private/profile.json`; the extension reads it from the program and puts it only into the form you opened.
 
 ## Known limits
 
-- Many postings accept applications only through a form on the site. The program prepares the resume and the letter and opens the page; you submit the form yourself.
+- Many postings accept applications only through a form on the site. The program prepares the resume and the letter and opens the page; you submit the form yourself. Only Glorri forms are filled automatically.
 - The program finds postings that mention relocation support, but cannot tell whether the company pays for all of it. Check this before you accept an offer.
 - If a site changes its page structure, the error is shown in **Статистика**.

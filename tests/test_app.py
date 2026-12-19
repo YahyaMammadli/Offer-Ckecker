@@ -128,3 +128,34 @@ def test_duplicates_are_hidden(client, vacancy):
         assert pipeline.save_vacancy(connection, source_id, vacancy(external_id="copy"), settings)
     pipeline.refresh()
     assert db.query_one("SELECT Decision FROM Vacancies WHERE ExternalId = 'copy'")["Decision"] == "duplicate"
+
+
+def test_form_data_finds_the_prepared_application(client, files, monkeypatch):
+    (files / "profile.json").write_text('{"first_name": "Aysel"}', encoding="utf-8")
+    monkeypatch.setattr(config, "PRIVATE_DIR", files)
+    item = first(client, "ready")
+    page = "https://jobs.glorri.az/vacancies/acme/acme-c-developer-123"
+    db.execute("UPDATE Vacancies SET ApplyUrl = ? WHERE Id = ?", f"{page}?source=JobSearch", item["Id"])
+    response = client.get("/api/form-data", params={"url": f"{page}/apply?source=JobSearch"})
+    data = response.json()
+    assert data["application"]["id"] == item["ApplicationId"]
+    assert data["application"]["file"].endswith(".pdf")
+    assert data["fields"]["name.first"] == "Aysel" and data["fields"]["coverLetter"]
+    assert response.headers["cache-control"] == "no-store"
+    other = client.get("/api/form-data", params={"url": f"{page}4/apply"}).json()
+    assert other["application"] is None and "coverLetter" not in other["fields"]
+
+
+def test_form_data_is_closed_to_websites(client):
+    response = client.get("/api/form-data", headers={"X-Offer-Checker": "", "Origin": "https://example.com"})
+    assert response.status_code == 403
+    assert "access-control-allow-origin" not in response.headers
+
+
+def test_profile_status_has_no_personal_data(client, files, monkeypatch):
+    monkeypatch.setattr(config, "PRIVATE_DIR", files)
+    assert client.get("/api/form-data").status_code == 409
+    (files / "profile.json").write_text('{"first_name": "Aysel", "fin_code": "SECRET1"}', encoding="utf-8")
+    answer = client.get("/api/profile")
+    assert "SECRET1" not in answer.text and "Aysel" not in answer.text
+    assert "FİN-код" not in answer.json()["empty"]

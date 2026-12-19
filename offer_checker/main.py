@@ -12,7 +12,7 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from . import applications, config, db, inbox, pipeline
+from . import applications, config, db, forms, inbox, pipeline
 from .sources import ALL_SOURCES
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
@@ -104,6 +104,11 @@ app.add_middleware(TrustedHostMiddleware, allowed_hosts=["localhost", "127.0.0.1
 
 @app.exception_handler(applications.ActionError)
 async def action_error(_: Request, error: applications.ActionError):
+    return JSONResponse({"detail": str(error)}, status_code=409)
+
+
+@app.exception_handler(forms.ProfileError)
+async def profile_error(_: Request, error: forms.ProfileError):
     return JSONResponse({"detail": str(error)}, status_code=409)
 
 
@@ -225,6 +230,18 @@ def resume_file(application_id: int, extension: str, download: bool = False):
         raise HTTPException(404, "Файл резюме не найден")
     disposition = "attachment" if download or extension == "docx" else "inline"
     return FileResponse(path, filename=path.name, content_disposition_type=disposition)
+
+
+@app.get("/api/form-data")
+def form_data(request: Request, url: str = ""):
+    if request.headers.get("x-offer-checker") != "1":
+        raise HTTPException(403, "Запрос отклонён")
+    return JSONResponse(forms.form_data(url), headers={"Cache-Control": "no-store"})
+
+
+@app.get("/api/profile")
+def profile():
+    return {**forms.profile_status(), "extension": str(config.ROOT / "extension")}
 
 
 @app.get("/api/stats")

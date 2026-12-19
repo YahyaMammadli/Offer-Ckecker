@@ -1,0 +1,21 @@
+{
+  "manifest_version": 3,
+  "name": "Offer Checker",
+  "description": "Заполняет анкеты Glorri данными из Offer Checker. Анкету проверяете и отправляете вы.",
+  "version": "1.0.0",
+  "minimum_chrome_version": "120",
+  "host_permissions": ["http://localhost:8600/*"],
+  "background": { "service_worker": "background.js" },
+  "content_scripts": [
+    {
+      "matches": ["https://jobs.glorri.az/*", "https://jobs.glorri.com/*"],
+      "js": ["form.js", "panel.js"],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": ["http://localhost:8600/*"],
+      "js": ["installed.js"],
+      "run_at": "document_start"
+    }
+  ]
+}

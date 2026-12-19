@@ -1,0 +1,47 @@
+{
+  "first_name": "Your name",
+  "last_name": "Your last name",
+  "father_name": "",
+  "email": "you@example.com",
+  "phone": "+994 50 000 00 00",
+  "registration_address": "",
+  "address": "",
+  "job_title": "",
+  "birth_country": "AZ",
+  "birth_city": "Bakı",
+  "citizenship": "AZ",
+  "birth_date": "",
+  "gender": "",
+  "salary": "",
+  "salary_type": "net",
+  "start_in_days": "",
+  "marital_status": "",
+  "military_status": "",
+  "github": "",
+  "linkedin": "",
+  "fin_code": "",
+  "id_expires": "",
+  "languages": [
+    { "language": "az", "speaking": "native", "listening": "native", "reading": "native", "writing": "native" },
+    { "language": "en", "speaking": "intermediate", "listening": "intermediate", "reading": "intermediate", "writing": "intermediate" }
+  ],
+  "experience": [
+    { "job_title": "", "company": "", "country": "AZ", "from": "", "to": "", "current": false, "description": "", "leaving_reason": "" }
+  ],
+  "schools": [
+    { "name": "", "district": "", "from": "", "to": "" }
+  ],
+  "education": [
+    { "name": "", "field": "", "level": "bachelor", "country": "AZ", "entrance_score": "", "from": "", "to": "", "current": true, "description": "" }
+  ],
+  "certificates": [],
+  "courses": [],
+  "relatives": [
+    { "relation": "father", "first_name": "", "last_name": "", "father_name": "", "birth_date": "", "birth_place": "", "work_place": "", "position": "", "address": "" }
+  ],
+  "references": [],
+  "answers": [
+    { "question": "Ümumi iş stajınız", "answer": "0" },
+    { "question": "Kompüter üzrə biliyiniz", "answer": ["MS Office"] }
+  ]
+}

@@ -340,8 +340,13 @@ function applicationBlock(vacancy, application) {
       update();
     },
   }, "Сохранить изменения");
-  const hint = el("p", { class: "muted" }, "В вакансии нет email. Откройте сайт, прикрепите резюме и вставьте письмо, затем нажмите «Отметить отправленным».");
-  const site = webLink(vacancy.ApplyUrl || vacancy.Url, "Открыть страницу отклика");
+  const form = formLink(vacancy);
+  const hint = el("p", { class: "muted" }, !form
+    ? "В вакансии нет email. Откройте сайт, прикрепите резюме и вставьте письмо, затем нажмите «Отметить отправленным»."
+    : document.documentElement.dataset.extension
+      ? "Отклик принимают через анкету. Откройте её и нажмите «Заполнить» в окошке слева внизу. Проверьте ответы, отправьте анкету сами и нажмите здесь «Отметить отправленным»."
+      : "Отклик принимают через анкету. Чтобы она заполнялась сама, установите расширение: «Настройки», раздел «Анкеты Glorri».");
+  const site = form || webLink(vacancy.ApplyUrl || vacancy.Url, "Открыть страницу отклика");
 
   function update() {
     state.dirty = editable && changed();
@@ -401,6 +406,11 @@ function table(headers, rows) {
       el("td", { class: headers[index][1] ? "number" : undefined }, cell ?? "–")))))));
 }
 
+function formLink(vacancy) {
+  const found = /^(https:\/\/jobs\.glorri\.(?:az|com)\/vacancies\/[\w-]+\/[\w-]+)(?:\/apply)?\/?(\?.*)?$/i.exec(vacancy.ApplyUrl || "");
+  return found && webLink(`${found[1]}/apply${found[2] || ""}`, "Заполнить анкету");
+}
+
 async function statsPage() {
   const { sources, runs } = await api("stats");
   const max = Math.max(1, ...sources.map((source) => source.Suitable));
@@ -425,7 +435,7 @@ async function statsPage() {
 }
 
 async function settingsPage() {
-  const [settings, { sources }] = await Promise.all([api("settings"), api("stats")]);
+  const [settings, { sources }, profile] = await Promise.all([api("settings"), api("stats"), api("profile")]);
   const fields = [
     ["run_hour", "Час ежедневной проверки", "Если компьютер был выключен, проверка начнётся после запуска программы.", 0, 23],
     ["min_match", "Совпадение требований с CV, %", "Учитываются только вакансии, где есть C# или .NET. Отклик готовится сам, если совпадает не меньше. Стажировки готовятся всегда.", 50, 100],
@@ -468,6 +478,14 @@ async function settingsPage() {
   const mail = state.summary.mail_ready ? `Письма отправляются с адреса ${state.summary.mail_user}` : "Почта не подключена";
   return [
     el("section", { class: "panel" }, el("h2", {}, "Настройки"), el("p", { class: "muted", style: "margin-bottom: 14px" }, mail), form),
+    el("section", { class: "panel" }, el("h2", {}, "Анкеты Glorri"),
+      el("p", { class: "muted" }, "Расширение для браузера заполняет анкету вашими данными. Проверяете и отправляете её вы."),
+      document.documentElement.dataset.extension
+        ? el("p", { class: "good" }, "Расширение установлено")
+        : el("ol", {}, ["Откройте в Chrome страницу chrome://extensions", "Включите «Режим разработчика»", `Нажмите «Загрузить распакованное расширение» и выберите папку ${profile.extension}`, "Обновите эту страницу"].map((step) => el("li", {}, step))),
+      profile.error ? el("p", { class: "bad" }, profile.error)
+        : profile.empty.length ? el("p", {}, `В private/profile.json не заполнено: ${profile.empty.join(", ")}`)
+          : el("p", { class: "good" }, "Данные для анкет заполнены")),
     el("section", { class: "panel" }, el("h2", { style: "margin-bottom: 12px" }, "Сайты для проверки"), el("div", { class: "settings" }, switches)),
   ];
 }
