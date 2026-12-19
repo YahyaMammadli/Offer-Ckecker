@@ -60,6 +60,8 @@ def database():
     try:
         db.initialize(ALL_SOURCES)
     except Exception as error:
+        if os.environ.get("CI"):
+            raise
         pytest.skip(f"SQL Server is not available: {error}")
     for table in ("Replies", "Applications", "RunSources", "Vacancies", "Runs", "Settings", "Sources"):
         db.execute(f"DELETE FROM {table}")

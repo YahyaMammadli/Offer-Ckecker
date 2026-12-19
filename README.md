@@ -1,5 +1,7 @@
 # Offer Checker
 
+[![Tests](https://github.com/YahyaMammadli/Offer-Ckecker/actions/workflows/tests.yml/badge.svg)](https://github.com/YahyaMammadli/Offer-Ckecker/actions/workflows/tests.yml)
+
 A local program that looks for C# / .NET back-end internships and other IT jobs that fit your CV every day, compares each vacancy with the CV, prepares a tailored resume and a cover letter, and shows the whole history in a simple web page.
 
 Everything runs on your own computer. Nothing is sent to an employer until you press **Отправить** (you can turn on sending without review in the settings).
@@ -138,6 +140,7 @@ web/                page, light and dark theme
 config/             skills, companies, resume settings
 examples/           letter templates
 tests/              tests
+.github/workflows/  tests on every push
 ```
 
 ## Tests
@@ -146,7 +149,9 @@ tests/              tests
 .venv\Scripts\python -m pytest
 ```
 
-The tests use a separate database, `OfferCheckerTest`, and never send real email or open the real mailbox.
+The tests use a separate database, `OfferCheckerTest`, and never send real email or open the real mailbox. Job sites, Microsoft Word and the mail servers are replaced with stand-ins, so no internet connection is needed. If SQL Server is not available on your computer, the tests that need it are skipped.
+
+GitHub Actions runs all tests on every push to `main` and on every pull request, on Python 3.12 and 3.14 with a temporary SQL Server 2022. There a missing database is an error, not a skip. The workflow is in `.github/workflows/tests.yml`.
 
 ## Privacy
 

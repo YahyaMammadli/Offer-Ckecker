@@ -206,3 +206,24 @@ def test_wrong_password_is_reported_before_first_letter(sent, monkeypatch):
     monkeypatch.setattr(config, "SMTP_PASSWORD", "wrong")
     inbox.check()
     assert "Не удалось войти" in inbox.state["error"]
+
+
+def test_no_connection_is_reported(sent, monkeypatch):
+    def fail(*_, **__):
+        raise OSError("no network")
+
+    monkeypatch.setattr(imaplib, "IMAP4_SSL", fail)
+    assert inbox.check() == 0
+    assert "недоступен" in inbox.state["error"]
+
+
+def test_mailbox_is_checked_every_15_minutes(monkeypatch):
+    now = datetime(2026, 12, 19, 10)
+    monkeypatch.setitem(inbox.state, "tried_at", None)
+    monkeypatch.setattr(config, "SMTP_USER", "")
+    assert not inbox.is_due(now)
+    monkeypatch.setattr(config, "SMTP_USER", "me@example.com")
+    monkeypatch.setattr(config, "SMTP_PASSWORD", "test")
+    assert inbox.is_due(now)
+    assert not inbox.is_due(now + timedelta(minutes=14))
+    assert inbox.is_due(now + timedelta(minutes=15))

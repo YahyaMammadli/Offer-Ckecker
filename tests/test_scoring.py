@@ -96,3 +96,25 @@ def test_requested_subject():
     assert requested_subject("CV-lərini “Mühəndis-proqramlaşdırıcı” başlığı ilə göndərin") == "Mühəndis-proqramlaşdırıcı"
     assert requested_subject("CV-lərini mövzu hissəsində ”C# proqramçı” qeyd etməklə") == "C# proqramçı"
     assert requested_subject("mücərrəd mövzularla əlaqəli əsas mətnlər") == ""
+
+
+@pytest.mark.parametrize("changes, reason", [
+    ({"description": "C#, SQL, Git, Docker. Fluent German is required for this role."}, "Нужен свободный немецкий"),
+    ({"description": "C#, SQL, Git, REST. US citizens only, security clearance required."}, "Только для граждан"),
+])
+def test_blocker_is_the_first_reason(vacancy, changes, reason):
+    result = analyze(vacancy(**changes))
+    assert result.decision == "reject"
+    assert result.cons[0].startswith(reason)
+
+
+def test_english_c1_lowers_the_match(vacancy):
+    text = "We need C#, ASP.NET Web API, SQL and Git for our team."
+    plain, strict = analyze(vacancy(description=text)), analyze(vacancy(description=f"{text} English level C1."))
+    assert strict.breakdown["Английский C1"] == 1
+    assert strict.score < plain.score
+
+
+def test_request_for_a_subject_is_shown(vacancy):
+    result = analyze(vacancy(description="C#, SQL, Git, REST. Please write the position in the subject line."))
+    assert any("особую тему" in reason for reason in result.cons)
