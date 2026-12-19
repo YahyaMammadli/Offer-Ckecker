@@ -48,8 +48,7 @@ class OutcomeChange(BaseModel):
 
 class SettingsChange(BaseModel):
     run_hour: int = Field(ge=0, le=23)
-    min_score: int = Field(ge=0, le=100)
-    include_junior: int = Field(ge=0, le=1)
+    min_match: int = Field(ge=50, le=100)
     auto_send: int = Field(ge=0, le=1)
     daily_limit: int = Field(ge=0, le=100)
 
@@ -131,7 +130,7 @@ def vacancies(view: str = "ready", source: str = "", search: str = "", offset: i
         conditions.append("(CHARINDEX(?, v.Title) > 0 OR CHARINDEX(?, v.Company) > 0)")
         params += [search.strip(), search.strip()]
     where = " AND ".join(conditions)
-    order = "a.SentAt DESC" if view == "sent" else "v.MatchScore DESC, v.Id DESC"
+    order = "a.SentAt DESC" if view == "sent" else "v.Chance DESC, v.MatchScore DESC, v.Id DESC"
     total = db.query_one(f"SELECT COUNT(*) AS Total {JOINS} WHERE {where}", *params)["Total"]
     items = db.query(
         "SELECT v.Id, v.Title, v.Company, v.Location, v.Url, v.Decision, v.MatchScore, v.Chance, v.PostedAt, "
@@ -201,13 +200,13 @@ def resume_file(application_id: int, extension: str, download: bool = False):
 def stats():
     sources = db.query(
         "SELECT s.Code, s.Name, s.HomeUrl, s.Region, s.IsEnabled, "
-        "ISNULL(v.Relevant, 0) AS Relevant, ISNULL(v.Suitable, 0) AS Suitable, ISNULL(v.Internships, 0) AS Internships, "
+        "ISNULL(v.Relevant, 0) AS Relevant, ISNULL(v.Suitable, 0) AS Suitable, ISNULL(v.Matches, 0) AS Matches, "
         "ISNULL(v.Sent, 0) AS Sent, ISNULL(v.Answers, 0) AS Answers, "
         "r.Found AS LastFound, r.NewCount AS LastNew, r.Error AS LastError, r.StartedAt AS LastRun "
         "FROM Sources s "
         "OUTER APPLY (SELECT COUNT(*) AS Relevant, "
         "SUM(CASE WHEN v.Decision IN ('match', 'near') OR a.Id IS NOT NULL THEN 1 ELSE 0 END) AS Suitable, "
-        "SUM(CASE WHEN v.Decision = 'match' THEN 1 ELSE 0 END) AS Internships, "
+        "SUM(CASE WHEN v.Decision = 'match' THEN 1 ELSE 0 END) AS Matches, "
         "SUM(CASE WHEN a.Status = 'sent' THEN 1 ELSE 0 END) AS Sent, "
         "SUM(CASE WHEN a.Outcome <> '' THEN 1 ELSE 0 END) AS Answers "
         "FROM Vacancies v LEFT JOIN Applications a ON a.VacancyId = v.Id WHERE v.SourceId = s.Id) v "

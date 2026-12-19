@@ -1,23 +1,62 @@
 {
   "name": "Your Name",
-  "contacts": ["you@example.com", "Your city"],
+  "contacts": [
+    "you@example.com",
+    "Your city"
+  ],
   "subject": "Application for {title} – {name}",
   "greeting": "Hello,",
   "employer": " at {company}",
   "and": "and",
-  "letter_skills": ["C#", ".NET", "ASP.NET", "Web API", "MVC", "Entity Framework", "SQL", "REST API", "Git"],
+  "letter_skills": [
+    "C#",
+    ".NET",
+    "ASP.NET",
+    "Web API",
+    "MVC",
+    "Entity Framework",
+    "SQL",
+    "REST API",
+    "Git",
+    "JavaScript",
+    "React",
+    "Python"
+  ],
   "paragraphs": [
-    { "text": "I am applying for the {title} position{employer}. {projects}" },
-    { "when": "skills", "text": "Of the technologies in your posting, {skills} are part of my technical skills." },
-    { "when": "intern", "text": "In this internship I want to turn what I know into practical experience on real projects." },
-    { "when": "not_intern", "text": "I do not have commercial experience yet, so I would also be glad to start in an internship format." },
-    { "when": "relocation", "text": "I am ready to relocate if the company provides full relocation support." },
-    { "when": "remote", "text": "I am available for remote work." },
-    { "text": "Thank you for your time. My CV is attached." }
+    {
+      "text": "I am applying for the {title} position{employer}. {projects}"
+    },
+    {
+      "when": "skills",
+      "text": "Of the technologies in your posting, {skills} are part of my technical skills."
+    },
+    {
+      "when": "intern",
+      "text": "In this internship I want to turn what I know into practical experience on real projects."
+    },
+    {
+      "when": "not_intern",
+      "text": "I do not have commercial experience yet, so I would also be glad to start in an internship format."
+    },
+    {
+      "when": "relocation",
+      "text": "I am ready to relocate if the company provides full relocation support."
+    },
+    {
+      "when": "remote",
+      "text": "I am available for remote work."
+    },
+    {
+      "text": "Thank you for your time. My CV is attached."
+    }
   ],
   "projects": [
-    { "text": "I built a Web API with C# and ASP.NET Core." },
-    { "text": "I built an ASP.NET Core MVC application with Entity Framework and SQL Server." }
+    {
+      "text": "I built a Web API with C# and ASP.NET Core."
+    },
+    {
+      "text": "I built an ASP.NET Core MVC application with Entity Framework and SQL Server."
+    }
   ],
   "closing": "Best regards,"
 }

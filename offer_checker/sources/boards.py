@@ -4,17 +4,11 @@ import httpx
 
 from .. import config
 from ..models import Vacancy
-from ..scoring import DOTNET, INTERN, SENIOR, is_relevant_title
+from ..scoring import is_relevant_title
 from ..text import parse_date, plain, safe_url
 from .base import Source
 
 COMPANIES = config.load_json("companies.json")
-
-
-def promising(title: str) -> bool:
-    if INTERN.search(title):
-        return is_relevant_title(title)
-    return bool(DOTNET.search(title)) and not SENIOR.search(title)
 
 
 class BoardSource(Source):
@@ -45,7 +39,7 @@ class BoardSource(Source):
         for company, items in zip(self.companies, listings):
             for item in items:
                 external_id, title = self.identity(item)
-                if not self.take(external_id) or not promising(title):
+                if not self.take(external_id) or not is_relevant_title(title):
                     continue
                 if external_id in known:
                     yield external_id
@@ -61,25 +55,24 @@ class Greenhouse(BoardSource):
     api = "https://boards-api.greenhouse.io/v1/boards"
 
     def listing(self, client, company):
-        return client.json(f"{self.api}/{company}/jobs").get("jobs", [])
+        return client.json(f"{self.api}/{company}/jobs", params={"content": "true"}).get("jobs", [])
 
     def identity(self, item):
         return str(item["id"]), item["title"]
 
     def build(self, client, company, item):
-        detail = client.json(f"{self.api}/{company}/jobs/{item['id']}")
-        location = (detail.get("location") or {}).get("name") or ""
+        location = (item.get("location") or {}).get("name") or ""
         return Vacancy(
             source=self.code,
             external_id=str(item["id"]),
-            url=safe_url(detail.get("absolute_url")),
-            title=detail["title"],
-            company=detail.get("company_name") or company.title(),
+            url=safe_url(item.get("absolute_url")),
+            title=item["title"],
+            company=item.get("company_name") or company.title(),
             location=location,
             is_remote="remote" in location.lower(),
-            description=plain(detail.get("content")),
-            apply_url=safe_url(detail.get("absolute_url")),
-            posted_at=parse_date(detail.get("first_published") or detail.get("updated_at")),
+            description=plain(item.get("content")),
+            apply_url=safe_url(item.get("absolute_url")),
+            posted_at=parse_date(item.get("first_published") or item.get("updated_at")),
         )
 
 

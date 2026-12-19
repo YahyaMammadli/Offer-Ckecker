@@ -40,7 +40,7 @@ def save_vacancy(connection, source_id: int, vacancy: Vacancy, settings: dict) -
     ).rowcount
     if seen:
         return False
-    result = analyze(vacancy, settings["min_score"], bool(settings["include_junior"]))
+    result = analyze(vacancy, settings["min_match"])
     connection.execute(
         "INSERT INTO Vacancies (SourceId, ExternalId, Fingerprint, Url, Title, Company, Location, Country, IsRemote, "
         "Language, Description, EmploymentType, ApplyEmail, ApplyUrl, PostedAt, ExpiresAt, Decision, MatchScore, "
@@ -74,7 +74,7 @@ def save_source(run_id: int, source_id: int, source, items: list, error: str | N
 def reanalyze(settings: dict) -> None:
     rows = db.query(
         "SELECT v.*, s.Code FROM Vacancies v JOIN Sources s ON s.Id = v.SourceId "
-        "WHERE NOT EXISTS (SELECT 1 FROM Applications a WHERE a.VacancyId = v.Id)"
+        "WHERE NOT EXISTS (SELECT 1 FROM Applications a WHERE a.VacancyId = v.Id AND a.Status IN ('sending', 'sent'))"
     )
     updates = []
     for row in rows:
@@ -83,7 +83,7 @@ def reanalyze(settings: dict) -> None:
             company=row["Company"], location=row["Location"], country=row["Country"], is_remote=bool(row["IsRemote"]),
             description=row["Description"], employment_type=row["EmploymentType"], expires_at=row["ExpiresAt"],
         )
-        result = analyze(vacancy, settings["min_score"], bool(settings["include_junior"]))
+        result = analyze(vacancy, settings["min_match"])
         analysis = json.dumps(result.as_dict(), ensure_ascii=False)
         if analysis != row["Analysis"]:
             updates.append((result.decision, result.score, result.chance, result.language, analysis, row["Id"]))
@@ -110,7 +110,7 @@ def prepare_matches() -> list[str]:
     errors = []
     rows = db.query(
         "SELECT v.Id, v.Title FROM Vacancies v WHERE v.Decision = 'match' "
-        "AND NOT EXISTS (SELECT 1 FROM Applications a WHERE a.VacancyId = v.Id) ORDER BY v.MatchScore DESC"
+        "AND NOT EXISTS (SELECT 1 FROM Applications a WHERE a.VacancyId = v.Id) ORDER BY v.Chance DESC"
     )
     for row in rows:
         try:

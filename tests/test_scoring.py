@@ -12,24 +12,56 @@ def test_local_internship_matches(vacancy):
     assert 1 <= result.chance <= 60
 
 
-def test_junior_is_near_until_enabled(vacancy):
-    junior = vacancy(title="Junior .NET Developer")
-    assert analyze(junior).decision == "near"
-    assert analyze(junior, include_junior=True).decision == "match"
+REACT = "React, TypeScript, JavaScript, Node.js, PostgreSQL, Git and REST API for our team."
+
+
+def test_any_position_matches_by_requirements(vacancy):
+    react = vacancy(title="React Developer", description=f"You will work with {REACT}")
+    assert (analyze(react).decision, analyze(react).score) == ("match", 100)
+    harder = vacancy(title="React Developer", description=f"{REACT} Docker, AWS, Kafka and 2 years of experience.")
+    assert analyze(harder).score == 58
+    assert analyze(harder).decision == "reject"
+    assert analyze(harder, min_match=50).decision == "reject"
+
+
+def test_threshold(vacancy):
+    item = vacancy(title="Junior .NET Developer", description="For our team: C#, .NET, SQL, Docker")
+    assert analyze(item).score == 75
+    assert analyze(item, 75).decision == "match"
+    assert analyze(item, 80).decision == "near"
+
+
+def test_short_posting_is_not_matched_automatically(vacancy):
+    assert analyze(vacancy(title=".NET Developer", description="Join our team.")).decision == "near"
+
+
+def test_level_implies_experience(vacancy):
+    text = f"You will work with {REACT}"
+    assert analyze(vacancy(title="Senior React Developer", description=text)).breakdown["Годы опыта"] == 4
+    assert analyze(vacancy(title="Middle React Developer", description=text)).breakdown["Годы опыта"] == 2
+
+
+def test_everyday_words_are_not_skills(vacancy):
+    result = analyze(vacancy(title="Developer", description="React to changes with the rest of the team and go further."))
+    assert result.matched_skills == [] and result.missing_skills == []
 
 
 @pytest.mark.parametrize("changes", [
-    {"title": "Senior .NET Developer"},
-    {"title": "Frontend Developer Intern"},
+    {"title": "Java Developer", "description": REACT},
     {"title": "Marketing Intern", "description": "Work with our software team."},
     {"title": "Software Developer Intern", "country": "", "location": "Berlin, Germany"},
-    {"title": ".NET Developer", "description": "C# and 5+ years of experience required."},
+    {"description": f"C# {REACT} US security clearance required."},
     {"expires_at": datetime.now() - timedelta(days=1)},
 ])
 def test_rejected(vacancy, changes):
     result = analyze(vacancy(**changes))
     assert result.decision == "reject"
     assert result.chance == 0
+
+
+def test_domestic_relocation_in_the_us_is_closed(vacancy):
+    us = vacancy(country="", location="New York, NY", description="Relocation assistance is provided.")
+    assert place_of(us) == "closed"
 
 
 @pytest.mark.parametrize("text, expected", [

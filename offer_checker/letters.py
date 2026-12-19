@@ -14,7 +14,8 @@ def letter_language(analysis: Analysis) -> str:
 
 def short_title(title: str) -> str:
     parts = re.split(r"\s+[-–|]\s+", title.strip())
-    return next((part for part in parts if is_relevant_title(part)), parts[0])[:120]
+    title = next((part for part in parts if is_relevant_title(part)), parts[0])
+    return (title.split(",")[0] if len(title) > 70 else title)[:120]
 
 
 def pick_projects(projects: list[dict], skills: list[str]) -> list[str]:
@@ -41,6 +42,7 @@ def write_letter(language: str, title: str, company: str, analysis: Analysis) ->
         "projects": " ".join(pick_projects(template["projects"], analysis.matched_skills)),
     }
     tags = {analysis.level, analysis.place, "skills" if len(skills) > 1 else "no_skills"}
+    tags.add("dotnet" if analysis.dotnet else "not_dotnet")
     if analysis.level != "intern":
         tags.add("not_intern")
 

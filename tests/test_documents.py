@@ -17,6 +17,15 @@ def test_resume_is_tailored_without_new_skills(files, vacancy):
     assert len(texts) == 14
 
 
+def test_resume_for_another_field(files, vacancy):
+    item = vacancy(title="React Developer", description="We need React, TypeScript and Node.js for our team.")
+    target = files / "react.docx"
+    tailor_resume("en", "React Developer", "Acme", analyze(item), target)
+    texts = [paragraph.text for paragraph in Document(target).paragraphs]
+    assert texts[1] == "Full-Stack Developer | React, TypeScript, Node.js"
+    assert texts.index("Finance Tracker | GitHub") < texts.index("Venue Catalog | GitHub")
+
+
 def test_languages(vacancy):
     home_english = analyze(vacancy())
     assert (resume_language(home_english), letter_language(home_english)) == ("en", "az")

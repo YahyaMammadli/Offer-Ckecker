@@ -123,7 +123,7 @@ def auto_send(daily_limit: int) -> None:
     rows = db.query(
         "SELECT a.Id FROM Applications a JOIN Vacancies v ON v.Id = a.VacancyId "
         "WHERE a.Status = 'ready' AND a.Method = 'email' AND v.Decision = 'match' "
-        "ORDER BY v.MatchScore DESC"
+        "ORDER BY v.Chance DESC"
     )
     for row in rows[:max(0, daily_limit - sent)]:
         try:

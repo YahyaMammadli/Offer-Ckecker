@@ -1,5 +1,5 @@
 const LISTS = {
-  ready: { name: "К отправке", empty: "Готовых откликов нет. Программа сама готовит резюме и письмо, когда находит стажировку по C# / .NET. Посмотрите раздел «Почти подходят»: там вакансии, для которых отклик можно подготовить одной кнопкой." },
+  ready: { name: "К отправке", empty: "Готовых откликов нет. Программа сама готовит резюме и письмо, когда требования вакансии достаточно совпадают с CV. Посмотрите раздел «Почти подходят»: там вакансии, для которых отклик можно подготовить одной кнопкой." },
   near: { name: "Почти подходят", empty: "Сейчас таких вакансий нет." },
   sent: { name: "Отправлено", empty: "Вы ещё не отправили ни одного отклика." },
   skipped: { name: "Пропущено", empty: "Здесь появятся отклики, которые вы пропустили." },
@@ -206,8 +206,8 @@ function row(item, show) {
     onclick: () => show(item.Id).catch((error) => toast(error.message)),
   },
   el("strong", {}, item.Title),
-  item.Chance > 0 && el("span", { class: "chance", title: "Оценка шанса" }, `${item.Chance}%`),
-  el("small", {}, [item.Company || "Компания не указана", item.Source, label, outcome].filter(Boolean).join(" · ")));
+  item.Chance > 0 && el("span", { class: "chance", title: "Совпадение требований с CV" }, `${item.MatchScore}%`),
+  el("small", {}, [item.Chance > 0 && `Шанс ${item.Chance}%`, item.Company || "Компания не указана", item.Source, label, outcome].filter(Boolean).join(" · ")));
 }
 
 function facts(entries) {
@@ -221,7 +221,7 @@ function bullets(title, items) {
 
 function detail({ vacancy, application }, close) {
   const analysis = vacancy.Analysis;
-  const breakdown = Object.entries(analysis.breakdown).filter(([, value]) => value).map(([name, value]) => `${name} ${value > 0 ? "+" : ""}${value}`);
+  const breakdown = Object.entries(analysis.breakdown).filter(([, value]) => value).map(([name, value]) => `${name}: ${value}`);
   const duplicate = vacancy.Decision === "duplicate" && el("p", { class: "muted" }, "Такая же вакансия этой компании уже есть в списке.");
   return el("article", { class: "panel detail" },
     el("button", { type: "button", class: "back", onclick: () => { if (confirmLeave()) close(); } }, "К списку"),
@@ -231,13 +231,13 @@ function detail({ vacancy, application }, close) {
     duplicate,
     facts([
       ["Оценка шанса", vacancy.Chance ? `${vacancy.Chance}%` : "", true],
-      ["Совпадение с CV", `${vacancy.MatchScore} из 100`, true],
+      ["Совпадение требований", `${vacancy.MatchScore}%`, true],
       ["Уровень", LEVELS[analysis.level]],
       ["Опубликована", date(vacancy.PostedAt)],
       ["Действует до", vacancy.ExpiresAt ? date(vacancy.ExpiresAt) : ""],
     ]),
     el("div", { class: "columns" }, bullets("За", analysis.pros), bullets("Против", analysis.cons)),
-    el("p", { class: "muted" }, `Из чего сложилась оценка: ${breakdown.join(", ")}. Шанс рассчитан по правилам программы, это ориентир, а не точный прогноз.`),
+    el("p", { class: "muted" }, `Требования (${breakdown.join(", ") || "не распознаны"}). Каждый год нужного опыта считается как одно невыполненное требование. Шанс рассчитан по правилам программы, это ориентир, а не точный прогноз.`),
     application ? applicationBlock(vacancy, application) : prepareBlock(vacancy),
     el("details", {}, el("summary", {}, "Текст вакансии"), el("p", { class: "description" }, vacancy.Description || "Текст не указан")));
 }
@@ -381,11 +381,11 @@ async function statsPage() {
     el("span", { class: "value" }, String(source.Suitable)))));
   return [
     el("section", { class: "panel" }, el("h2", {}, "Где больше подходящих вакансий"),
-      el("p", { class: "muted" }, "Подходящие: стажировки и вакансии из «Почти подходят», за всё время"),
+      el("p", { class: "muted" }, "Подходящие: с готовым откликом и из «Почти подходят», за всё время"),
       el("div", { class: "bars" }, bars)),
     el("section", { class: "panel" }, el("h2", {}, "Все сайты"),
-      table([["Сайт"], ["Регион"], ["Просмотрено в последний раз", true], ["По теме", true], ["Подходят", true], ["Стажировки C#", true], ["Отправлено", true], ["Ответы", true], ["Последняя проверка"]],
-        sources.map((source) => [webLink(source.HomeUrl, source.Name), source.Region, source.LastFound, source.Relevant, source.Suitable, source.Internships, source.Sent, source.Answers,
+      table([["Сайт"], ["Регион"], ["Просмотрено в последний раз", true], ["По теме", true], ["Подходят", true], ["Совпадение выше порога", true], ["Отправлено", true], ["Ответы", true], ["Последняя проверка"]],
+        sources.map((source) => [webLink(source.HomeUrl, source.Name), source.Region, source.LastFound, source.Relevant, source.Suitable, source.Matches, source.Sent, source.Answers,
           !source.IsEnabled ? "Выключен" : source.LastError ? el("span", { class: "bad" }, source.LastError) : source.LastRun ? el("span", { class: "good" }, "Без ошибок") : "Ещё не было"]))),
     el("section", { class: "panel" }, el("h2", {}, "История проверок"),
       runs.length ? table([["Начало"], ["Статус"], ["Просмотрено", true], ["Новых по теме", true], ["Подходят", true], ["Ошибка"]],
@@ -397,8 +397,7 @@ async function settingsPage() {
   const [settings, { sources }] = await Promise.all([api("settings"), api("stats")]);
   const fields = [
     ["run_hour", "Час ежедневной проверки", "Если компьютер был выключен, проверка начнётся после запуска программы.", 0, 23],
-    ["min_score", "Минимальное совпадение с CV", "Отклик готовится сам, когда оценка не ниже этого числа (из 100).", 0, 100],
-    ["include_junior", "Готовить отклики и на Junior", "По умолчанию программа сама готовит отклики только на стажировки."],
+    ["min_match", "Совпадение требований с CV, %", "Отклик готовится сам на любую должность, если совпадает не меньше. Стажировки по C# готовятся всегда.", 50, 100],
     ["auto_send", "Отправлять письма без проверки", "Выключено: каждое письмо вы подтверждаете сами. Включено: письма уходят сразу после ежедневной проверки."],
     ["daily_limit", "Сколько писем в день отправлять без проверки", "", 0, 100],
   ];

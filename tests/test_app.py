@@ -15,8 +15,8 @@ def client(database, files, monkeypatch, vacancy):
         def fetch(self, client, known):
             for item in (
                 vacancy(apply_email="hr@example.com"),
-                vacancy(external_id="2", title="Junior .NET Developer"),
-                vacancy(external_id="3", title="Senior .NET Developer"),
+                vacancy(external_id="2", title="Junior .NET Developer", description="C#, SQL, Docker and Azure for our team."),
+                vacancy(external_id="3", title="Java Developer"),
             ):
                 self.take(item.external_id)
                 yield item.external_id if item.external_id in known else item
@@ -46,7 +46,7 @@ def test_run_fills_report_and_repeats_cleanly(client):
     assert client.get("/api/summary").json()["counts"] == counts
     stats = client.get("/api/stats").json()
     sources = {source["Code"]: source for source in stats["sources"]}
-    assert (sources["jobsearch"]["Relevant"], sources["jobsearch"]["Suitable"], sources["jobsearch"]["Internships"]) == (3, 2, 1)
+    assert (sources["jobsearch"]["Relevant"], sources["jobsearch"]["Suitable"], sources["jobsearch"]["Matches"]) == (3, 2, 1)
     assert "site is down" in sources["boss"]["LastError"]
     assert [run["NewCount"] for run in stats["runs"]] == [0, 3]
     assert [run["Matched"] for run in stats["runs"]] == [0, 2]
@@ -110,8 +110,8 @@ def test_edit_status_and_outcome(client):
 
 def test_settings_rescore(client):
     settings = client.get("/api/settings").json()
-    assert client.put("/api/settings", json={**settings, "min_score": 500}).status_code == 422
-    assert client.put("/api/settings", json={**settings, "include_junior": 1}).json() == {"ok": True, "errors": []}
+    assert client.put("/api/settings", json={**settings, "min_match": 500}).status_code == 422
+    assert client.put("/api/settings", json={**settings, "min_match": 50}).json() == {"ok": True, "errors": []}
     assert client.get("/api/summary").json()["counts"]["ready"] == 2
 
 

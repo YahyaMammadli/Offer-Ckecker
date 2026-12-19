@@ -3,7 +3,7 @@ import re
 from bs4 import BeautifulSoup
 
 from ..models import Vacancy
-from ..scoring import DOTNET, INTERN, SENIOR, is_relevant_title
+from ..scoring import DOTNET, is_relevant_title
 from ..text import find_email, parse_date, plain, safe_url
 from .base import Source, job_posting
 
@@ -91,7 +91,8 @@ class Himalayas(Source):
     name = "Himalayas"
     home = "https://himalayas.app"
     region = "Удалёнка"
-    queries = [".net intern", "c# intern", "asp.net", ".net junior", "software engineer intern", "backend intern"]
+    queries = [".net intern", "c# intern", "asp.net", ".net junior", "software engineer intern", "backend intern",
+               "react developer", "full stack developer", "python developer"]
 
     def fetch(self, client, known):
         for query in self.queries:
@@ -194,7 +195,8 @@ class Djinni(Source):
     name = "Djinni"
     home = "https://djinni.co"
     region = "Украина и удалёнка"
-    queries = [{"primary_keyword": ".NET"}, {"primary_keyword": ".NET", "exp_level": "no_exp"}]
+    queries = [{"primary_keyword": ".NET"}, {"primary_keyword": ".NET", "exp_level": "no_exp"},
+               {"primary_keyword": "Fullstack"}, {"primary_keyword": "JavaScript"}]
 
     def fetch(self, client, known):
         for params in self.queries:
@@ -204,8 +206,6 @@ class Djinni(Source):
                 if not match or not self.take(match.group(1)):
                     continue
                 external_id, title = match.group(1), plain(item.get("title"))
-                if SENIOR.search(title) and not INTERN.search(title):
-                    continue
                 if external_id in known:
                     yield external_id
                     continue
@@ -285,9 +285,9 @@ class HackerNews(Source):
             if str(hit.get("parent_id")) != str(hit.get("story_id")) or not self.take(hit["objectID"]):
                 continue
             text = plain(hit.get("comment_text"))
-            if not (DOTNET.search(text) or INTERN.search(text)):
-                continue
             header = text.split("\n", 1)[0]
+            if not wanted(header, text):
+                continue
             parts = [part.strip() for part in header.split("|") if part.strip()]
             title = next((part for part in parts[1:] if is_relevant_title(part)), header)
             link = re.search(r"https?://[^\s)>\]]+", text)
@@ -297,7 +297,7 @@ class HackerNews(Source):
                 url=f"{self.home}/item?id={hit['objectID']}",
                 title=title[:380],
                 company=parts[0][:200] if len(parts) > 1 else "",
-                location=" | ".join(parts[1:])[:380],
+                location=" | ".join(part for part in parts[1:] if part != title and "http" not in part)[:380],
                 is_remote=bool(re.search(r"\bremote\b", header, re.I)),
                 description=text,
                 apply_email=find_email(text),

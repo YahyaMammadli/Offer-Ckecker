@@ -29,12 +29,6 @@ DEVELOPER = re.compile(
     r"|proqram(çı|laş|mist|ist)|tərtibatçı|программист|разработчик|розробник|программирован",
     re.I,
 )
-OTHER_FIELD = re.compile(
-    r"front-?\s?end|mobile|android|\bios\b|react native|flutter|\bdata\b|machine learning|\bml\b|\bai\b|\bqa\b|test|devops|\bsre\b"
-    r"|security|network|sales|support|solutions? engineer|hardware|mechanical|electrical|civil|embedded|firmware|design|marketing"
-    r"|recruit|customer|infrastructure|\bsap\b|\b1c\b|java\b|\bphp\b|python|ruby|golang|\bgo\b|rust|salesforce|unity|game|cloud",
-    re.I,
-)
 SOFTWARE = re.compile(r"software|back-?\s?end|full-?\s?stack|web dev|proqram(çı|laş)|программист|разработчик", re.I)
 YEARS = re.compile(
     r"(?<!\d)(\d{1,2})(?:[.,]\d)?\s*\+?\s*(?:(?:-|–|to|ilə|до)\s*\d{1,2}\s*\+?\s*|ildən\s+\d{1,2}\s+)?"
@@ -58,6 +52,13 @@ WORLDWIDE = re.compile(r"worldwide|anywhere|\bglobal\b|all countries|any locatio
 HOME = re.compile(r"azerbaijan|azərbaycan|\bbaku\b|\bbakı\b", re.I)
 OPEN_REGION = re.compile(r"caucasus|\bcis\b|\bemea\b|\beurasia\b", re.I)
 ONLY_REMOTE = re.compile(r"\W*(fully\s+)?remote\W*", re.I)
+CITIZENS_ONLY = re.compile(
+    r"security clearance|\b(?:us|u\.s\.|usa)[- ]only\b|\bu\.?s\.? (?:citizen|work authorization|government|persons?\b)", re.I
+)
+UNITED_STATES = re.compile(
+    r"united states|\b(?:USA|US|U\.S\.)(?!\w)|, [A-Z]{2}\b(?!\s*\d)|new york|san francisco|seattle|chicago|boston|austin", re.I
+)
+VISA = re.compile(r"\bvisas?\b|immigration|h-?1b", re.I)
 GERMAN_REQUIRED = re.compile(
     r"(fluent|fließend\w*|native|c1|c2|b2|verhandlungssicher\w*)[^.\n]{0,30}(german|deutsch)"
     r"|(german|deutsch\w*)[^.\n]{0,30}(fluent|native|c1|c2|b2|fließend)",
@@ -75,7 +76,11 @@ SUBJECT_VALUE = re.compile(
 )
 
 FOREIGN_LANGUAGES = {"de": "немецком", "fr": "французском", "es": "испанском или португальском"}
-CHANCE_LEVEL = {"intern": 1.0, "junior": 0.6, "open": 0.4}
+CHANCE_LEVEL = {"intern": 1.0, "junior": 0.6, "open": 0.4, "senior": 0.15}
+IMPLIED_YEARS = {"senior": 4, "middle": 2}
+MIDDLE = re.compile(r"\b(middle|mid|mid-level|intermediate)\b", re.I)
+MIN_REQUIREMENTS = 4
+NEAR_MATCH = 60
 CHANCE_PLACE = {"home": 0.55, "remote": 0.22, "relocation": 0.14}
 
 
@@ -136,26 +141,31 @@ def place_of(vacancy: Vacancy) -> str:
     ):
         return "remote"
     body = vacancy.description
-    if RELOCATION.search(body) and not NO_RELOCATION.search(body):
+    inside_us = UNITED_STATES.search(where) and not VISA.search(body)
+    if RELOCATION.search(body) and not NO_RELOCATION.search(body) and not inside_us:
         return "relocation"
     return "closed"
 
 
-def find_blockers(vacancy: Vacancy, result: Analysis, text: str, years: int) -> list[str]:
+def years_needed(vacancy: Vacancy, level: str) -> int:
+    stated = required_years(vacancy.description)
+    if stated or level != "senior":
+        return stated
+    return IMPLIED_YEARS["middle" if MIDDLE.search(vacancy.title) else "senior"]
+
+
+def find_blockers(vacancy: Vacancy, result: Analysis, text: str) -> list[str]:
     blockers = []
-    dotnet_title = bool(DOTNET.search(vacancy.title))
-    if not is_relevant_title(vacancy.title):
-        blockers.append("Не разработка")
+    internship = INTERN.search(vacancy.title) and (result.dotnet or SOFTWARE.search(vacancy.title))
+    if not (DEVELOPER.search(vacancy.title) or internship):
+        blockers.append("Не IT-должность")
+    if CITIZENS_ONLY.search(text):
+        blockers.append("Только для граждан или резидентов США, либо нужен допуск")
     if vacancy.expires_at and vacancy.expires_at < datetime.now():
         blockers.append("Срок вакансии истёк")
-    if result.level == "senior":
-        blockers.append("Уровень выше стажёра и джуна")
-    if years >= 3 and result.level != "intern":
-        blockers.append(f"Нужен опыт от {years} лет")
-    if not dotnet_title and OTHER_FIELD.search(vacancy.title):
-        blockers.append("Другое направление, не C# бэкенд")
-    elif not result.dotnet and not (result.level == "intern" and SOFTWARE.search(vacancy.title)):
-        blockers.append("Нет C# / .NET")
+    foreign = [name for name, pattern in MISSING.items() if pattern.search(vacancy.title)]
+    if foreign and not any(pattern.search(vacancy.title) for pattern in OWN.values()):
+        blockers.append("Основной технологии нет в CV: " + ", ".join(foreign))
     if result.place == "closed":
         blockers.append("Из Баку не подходит: нет релокации или удалёнка только для других стран")
     if result.language in FOREIGN_LANGUAGES:
@@ -165,7 +175,7 @@ def find_blockers(vacancy: Vacancy, result: Analysis, text: str, years: int) -> 
     return blockers
 
 
-def analyze(vacancy: Vacancy, min_score: int = 60, include_junior: bool = False) -> Analysis:
+def analyze(vacancy: Vacancy, min_match: int = 75) -> Analysis:
     result = Analysis()
     text = f"{vacancy.title}\n{vacancy.description}"
     result.language = language_of(vacancy.description or vacancy.title)
@@ -174,33 +184,26 @@ def analyze(vacancy: Vacancy, min_score: int = 60, include_junior: bool = False)
     result.dotnet = bool(DOTNET.search(text))
     result.matched_skills = [name for name, pattern in OWN.items() if pattern.search(text)]
     result.missing_skills = [name for name, pattern in MISSING.items() if pattern.search(text)]
-    years = required_years(vacancy.description)
-    blockers = find_blockers(vacancy, result, text, years)
+    years = years_needed(vacancy, result.level)
+    english = int(bool(ENGLISH_C1.search(text)))
+    matched, missing = len(result.matched_skills), len(result.missing_skills)
+    total = matched + missing + years + english
+    result.score = round(100 * matched / total) if total else 0
+    result.breakdown = {
+        "Есть в CV": matched, "Нет в CV": missing, "Годы опыта": years, "Английский C1": english,
+    }
 
-    if DOTNET.search(vacancy.title):
-        stack = 35
-        result.pros.append("C# / .NET в названии")
-    elif result.dotnet:
-        stack = 28
-        result.pros.append("C# / .NET в требованиях")
-    else:
-        stack = 8
-        result.cons.append("C# / .NET не указан")
-
-    level = {"intern": 30, "junior": 18, "open": 10, "senior": 0}[result.level]
+    if result.matched_skills:
+        result.pros.append("Есть в CV: " + ", ".join(result.matched_skills))
+    if result.missing_skills:
+        result.cons.append("Нет в CV: " + ", ".join(result.missing_skills))
     if result.level == "intern":
         result.pros.append("Стажировка")
-    elif result.level == "junior":
-        result.cons.append("Не стажировка, а Junior")
-    elif result.level == "open":
-        result.cons.append("Уровень не указан")
-
-    total = len(result.matched_skills) + len(result.missing_skills)
-    skills = round(20 * len(result.matched_skills) / total) if total else 8
-    if result.missing_skills:
-        result.cons.append("Нет в CV: " + ", ".join(result.missing_skills[:6]))
-
-    place = {"home": 15, "remote": 12, "relocation": 10, "closed": 0}[result.place]
+    if years:
+        stated = required_years(vacancy.description)
+        result.cons.append(f"Просят опыт: {years} г." if stated else f"Опыт не указан, по уровню должности считаем {years} г.")
+    if english:
+        result.cons.append("Английский C1, в CV Upper-Intermediate")
     if result.place == "home":
         result.pros.append("Азербайджан")
     elif result.place == "remote":
@@ -208,28 +211,25 @@ def analyze(vacancy: Vacancy, min_score: int = 60, include_junior: bool = False)
     elif result.place == "relocation":
         result.pros.append("Упомянута помощь с релокацией или визой")
         result.cons.append("Проверьте, что релокацию оплачивают полностью")
-
-    penalty = 0
-    if years:
-        penalty += 6 * min(years, 3)
-        result.cons.append(f"Просят опыт: {years} г.")
-    if ENGLISH_C1.search(text):
-        penalty += 8
-        result.cons.append("Английский C1, в CV Upper-Intermediate")
     result.requested_subject = requested_subject(text)
     if result.requested_subject:
         result.pros.append(f"Тема письма взята из вакансии: {result.requested_subject}")
     elif SUBJECT_REQUEST.search(text):
         result.cons.append("Возможно, просят особую тему письма: проверьте текст вакансии")
 
-    result.breakdown = {"Стек": stack, "Уровень": level, "Навыки": skills, "Место": place, "Штраф": -penalty}
-    result.score = max(0, min(100, stack + level + skills + place - penalty))
+    blockers = find_blockers(vacancy, result, text)
+    internship = result.level == "intern" and (result.dotnet or bool(SOFTWARE.search(vacancy.title)))
+    enough = matched + missing >= MIN_REQUIREMENTS
+    if not blockers and not (result.dotnet or internship or (enough and result.score >= NEAR_MATCH)):
+        blockers.append("Мало совпадений с CV")
     if blockers:
         result.cons = blockers + result.cons
         return result
 
     factor = CHANCE_LEVEL[result.level] * CHANCE_PLACE[result.place]
     result.chance = max(1, min(60, round(result.score * factor)))
-    wanted = result.dotnet and (result.level == "intern" or (include_junior and result.level == "junior"))
-    result.decision = "match" if wanted and result.score >= min_score else "near"
+    if not enough:
+        result.cons.append("В тексте мало требований, процент неточный")
+    wanted = (enough and result.score >= min_match) or (result.level == "intern" and result.dotnet)
+    result.decision = "match" if wanted else "near"
     return result

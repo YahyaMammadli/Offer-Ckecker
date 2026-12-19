@@ -7,8 +7,7 @@ from . import config
 
 DEFAULT_SETTINGS = {
     "run_hour": "9",
-    "min_score": "60",
-    "include_junior": "0",
+    "min_match": "75",
     "auto_send": "0",
     "daily_limit": "10",
 }

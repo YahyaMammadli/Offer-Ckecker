@@ -56,7 +56,7 @@ def section(elements: list, heading: str, next_headings: list[str]) -> list:
 
 
 def hits(text: str, skills: list[str]) -> int:
-    core = sum(2 for skill in CORE_SKILLS if OWN[skill].search(text))
+    core = sum(2 for skill in CORE_SKILLS if skill in skills and OWN[skill].search(text))
     return core + sum(1 for skill in skills if OWN[skill].search(text))
 
 
@@ -114,14 +114,20 @@ def tailor_resume(language: str, title: str, company: str, analysis: Analysis, t
     skills = analysis.matched_skills
     changes = []
 
+    prefix = "" if analysis.dotnet else "other_"
+    allowed = layout[f"{prefix}focus" if prefix else "focus_skills"]
+    focus = [skill for skill in allowed if skill in skills][:4]
+    focus = focus or layout["other_default" if prefix else "default_focus"]
+
     headline = next(element for element in elements if paragraph_text(element).startswith(layout["headline_marker"]))
     new_headline = layout["headline"].get(analysis.level, layout["headline"]["open"])
+    if prefix:
+        new_headline = layout["other_headline"].format(skills=", ".join(focus[:3]))
     set_text(headline, new_headline)
     changes.append(f"Заголовок: {new_headline}")
 
-    focus = [skill for skill in skills if skill in layout["focus_skills"]][:4] or layout["default_focus"]
     employer = layout["employer"].format(company=company) if company else ""
-    goal = layout["goal"].format(title=title, employer=employer, skills=", ".join(focus))
+    goal = layout[f"{prefix}goal"].format(title=title, employer=employer, skills=", ".join(focus))
     summary = section(elements, layout["summary"], [layout["skills"]])
     if any(replace_tail(element, layout["goal_marker"], goal) for element in summary):
         changes.append(f"Цель в конце Summary: {goal}")

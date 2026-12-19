@@ -1,19 +1,19 @@
 # Offer Checker
 
-A local program that looks for C# / .NET back-end internships every day, compares each vacancy with your CV, prepares a tailored resume and a cover letter, and shows the whole history in a simple web page.
+A local program that looks for C# / .NET back-end internships and other IT jobs that fit your CV every day, compares each vacancy with the CV, prepares a tailored resume and a cover letter, and shows the whole history in a simple web page.
 
 Everything runs on your own computer. Nothing is sent to an employer until you press **Отправить** (you can turn on sending without review in the settings).
 
 ## What it does
 
 1. Checks 14 job sources once a day.
-2. Filters out vacancies that do not fit: other fields, senior level, 3+ years of experience, expired postings, remote jobs closed to other countries, jobs abroad that do not mention relocation.
-3. Scores the rest from 0 to 100 and estimates the chance of a reply.
-4. For every matching internship creates a tailored resume (DOCX and PDF) and a cover letter.
-5. Shows the report: where you applied, the vacancy, the chance, the resume, the letter, the result.
+2. Counts how many requirements of each vacancy are in the CV, as a percentage.
+3. Prepares an application for any IT position that matches by 75% or more (the limit is in the settings), and for every open C# / .NET internship.
+4. An application is a tailored resume (DOCX and PDF) and a cover letter.
+5. Shows the report: where you applied, the vacancy, the match, the chance, the resume, the letter, the result.
 6. Shows which sites give the most suitable vacancies.
 
-Internships are prepared automatically. Junior positions and positions without a stated level go to **Почти подходят**, where one button prepares the application.
+Vacancies a little below the limit go to **Почти подходят**, where one button prepares the application.
 
 ## Job sources
 
@@ -34,17 +34,20 @@ The companies checked on Greenhouse, Lever and Ashby are listed in `config/compa
 | In Azerbaijan, written in another language | English | Azerbaijani |
 | Abroad or remote | English | English |
 
-## How the score works
+## How the match is counted
 
-| Part | Points |
-| --- | --- |
-| Stack: C# / .NET in the title, in the text, not mentioned | 35, 28, 8 |
-| Level: internship, junior, not stated | 30, 18, 10 |
-| Skills from the vacancy that are in the CV | up to 20 |
-| Place: Azerbaijan, remote, abroad with relocation | 15, 12, 10 |
-| Required experience, English C1 | minus 6 per year (up to 18), minus 8 |
+```
+match = requirements found in the CV / all recognized requirements
+```
 
-The chance is the score multiplied by a factor for the level and the place. It is a rule-based estimate that helps to sort vacancies, not a statistical forecast.
+- Requirements are technologies from `config/skills.json`: `own` are in the CV, `missing` are not.
+- Every required year of experience counts as one requirement that is not met. If the years are not stated, a senior title counts as 4 and a middle title as 2.
+- English C1 counts as one requirement that is not met.
+- A posting with fewer than 4 recognized technologies is never prepared automatically, except C# / .NET internships.
+
+Always rejected: expired postings, jobs whose main technology is not in the CV, remote jobs closed to other countries, jobs abroad without relocation or visa support, jobs for US citizens or with a security clearance, postings in German, French, Spanish or Portuguese.
+
+The chance is the match multiplied by a factor for the level and the place. It is a rule-based estimate that helps to sort vacancies, not a statistical forecast.
 
 The tailored resume never gets new skills. The program changes the headline and the goal in the summary, and moves the relevant skills and projects to the top.
 
@@ -65,7 +68,7 @@ Copy-Item .env.example .env
 ```
 
 1. Put your CV files (DOCX, English and Azerbaijani) into the project folder and write their names in `.env` as `CV_EN` and `CV_AZ`.
-2. Copy `examples/letter.en.json` and `examples/letter.az.json` to the `private` folder and write your own text. The `when` field shows a paragraph only for a certain kind of vacancy: `intern`, `not_intern`, `relocation`, `remote`, `home`, `skills`.
+2. Copy `examples/letter.en.json` and `examples/letter.az.json` to the `private` folder and write your own text. The `when` field shows a paragraph only for a certain kind of vacancy: `intern`, `not_intern`, `dotnet`, `not_dotnet`, `relocation`, `remote`, `home`, `skills`.
 3. If the headings in your CV are different, change them in `config/resume.json`. Your skills are in `config/skills.json`.
 4. The database is created on the first start.
 
