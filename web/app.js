@@ -81,7 +81,7 @@ function webLink(url, text) {
 
 function confirmLeave() {
   if (!state.dirty) return true;
-  if (!window.confirm("Изменения в письме не сохранены. Уйти без сохранения?")) return false;
+  if (!window.confirm("Изменения не сохранены. Уйти без сохранения?")) return false;
   state.dirty = false;
   return true;
 }
@@ -435,6 +435,7 @@ async function settingsPage() {
   const inputs = {};
   const form = el("form", {
     class: "settings",
+    oninput: () => { state.dirty = true; },
     onsubmit: (event) => {
       event.preventDefault();
       act(event.submitter, async () => {
@@ -442,8 +443,9 @@ async function settingsPage() {
         if (values.auto_send && !settings.auto_send && !window.confirm("Письма будут уходить работодателям без вашей проверки. Включить?")) return;
         const result = await api("settings", "PUT", values);
         Object.assign(settings, values);
+        state.dirty = false;
         await loadSummary();
-        toast(result.errors.length ? `Сохранено, но не все отклики удалось подготовить: ${result.errors.join("; ")}` : "Настройки сохранены");
+        toast(result.preparing ? `Настройки сохранены. Готовлю отклики: ${result.preparing}, они появятся в «К отправке»` : "Настройки сохранены");
       });
     },
   }, fields.map(([key, name, hint, min, max]) => {

@@ -5,7 +5,7 @@ from contextlib import asynccontextmanager
 from datetime import datetime
 from pathlib import Path
 
-from fastapi import FastAPI, HTTPException, Request
+from fastapi import BackgroundTasks, FastAPI, HTTPException, Request
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
@@ -267,11 +267,13 @@ def get_settings():
 
 
 @app.put("/api/settings")
-def put_settings(change: SettingsChange):
+def put_settings(change: SettingsChange, background: BackgroundTasks):
+    previous = db.settings()["min_match"]
     db.save_settings(change.model_dump())
-    if pipeline.is_running():
-        return {"ok": True, "errors": []}
-    return {"ok": True, "errors": pipeline.refresh()}
+    preparing = pipeline.change_threshold(change.min_match) if change.min_match != previous else 0
+    if preparing:
+        background.add_task(pipeline.prepare_matches)
+    return {"ok": True, "preparing": preparing}
 
 
 @app.post("/api/sources/{code}")

@@ -112,7 +112,7 @@ def test_edit_status_and_outcome(client):
 def test_settings_rescore(client):
     settings = client.get("/api/settings").json()
     assert client.put("/api/settings", json={**settings, "min_match": 500}).status_code == 422
-    assert client.put("/api/settings", json={**settings, "min_match": 50}).json() == {"ok": True, "errors": []}
+    assert client.put("/api/settings", json={**settings, "min_match": 50}).json() == {"ok": True, "preparing": 1}
     assert client.get("/api/summary").json()["counts"]["ready"] == 2
 
 

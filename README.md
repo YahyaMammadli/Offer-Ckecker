@@ -48,7 +48,7 @@ match = requirements found in the CV / all recognized requirements
 - English C1 counts as one requirement that is not met.
 - A posting with fewer than 4 recognized technologies is never prepared automatically, except C# / .NET internships.
 
-Always rejected: expired postings, jobs whose main technology is not in the CV, remote jobs closed to other countries, jobs abroad without relocation or visa support, jobs for US citizens or with a security clearance, postings in German, French, Spanish or Portuguese.
+Always rejected: QA and testing jobs (by the title), expired postings, jobs whose main technology is not in the CV, remote jobs closed to other countries, jobs abroad without relocation or visa support, jobs for US citizens or with a security clearance, postings in German, French, Spanish or Portuguese.
 
 The chance is the match multiplied by a factor for the level and the place. It is a rule-based estimate that helps to sort vacancies, not a statistical forecast.
 

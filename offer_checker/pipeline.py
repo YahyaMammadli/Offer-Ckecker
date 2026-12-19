@@ -6,7 +6,7 @@ from datetime import datetime
 
 from . import applications, db
 from .models import Vacancy
-from .scoring import analyze
+from .scoring import Analysis, analyze, decide
 from .sources import ALL_SOURCES
 from .sources.base import Client
 
@@ -93,6 +93,26 @@ def reanalyze(settings: dict) -> None:
                 "UPDATE Vacancies SET Decision = ?, MatchScore = ?, Chance = ?, Language = ?, Analysis = ? WHERE Id = ?",
                 updates,
             )
+
+
+def change_threshold(min_match: int) -> int:
+    rows = db.query(
+        "SELECT v.Id, v.Decision, v.Analysis FROM Vacancies v WHERE v.Decision IN ('match', 'near') "
+        "AND NOT EXISTS (SELECT 1 FROM Applications a WHERE a.VacancyId = v.Id AND a.Status IN ('sending', 'sent'))"
+    )
+    with db.connect() as connection:
+        for row in rows:
+            result = Analysis(**json.loads(row["Analysis"]))
+            result.decision = decide(result, min_match)
+            if result.decision != row["Decision"]:
+                connection.execute(
+                    "UPDATE Vacancies SET Decision = ?, Analysis = ? WHERE Id = ?",
+                    result.decision, json.dumps(result.as_dict(), ensure_ascii=False), row["Id"],
+                )
+    return db.query_one(
+        "SELECT COUNT(*) AS Total FROM Vacancies v WHERE v.Decision = 'match' "
+        "AND NOT EXISTS (SELECT 1 FROM Applications a WHERE a.VacancyId = v.Id)"
+    )["Total"]
 
 
 def mark_duplicates() -> None:

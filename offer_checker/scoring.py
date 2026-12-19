@@ -29,6 +29,13 @@ DEVELOPER = re.compile(
     r"|proqram(çı|laş|mist|ist)|tərtibatçı|программист|разработчик|розробник|программирован",
     re.I,
 )
+TESTING = re.compile(
+    r"\b[am]?qa[ae]?\b|\bsdet\b|\btest[eo]rs?\b|softwaretest|\b(?:test|testing) automation\b|\bautomation test|engineers? in test\b"
+    r"|\btest(?:ing)? (?:\w+ )?(?:engineer|developer|analyst|specialist|intern|lead|manager)"
+    r"|\bquality (?:assurance|engineer|control|analyst|specialist|management)|test mühəndis|testçi|keyfiyyətə? (?:nəzarət|təminat)"
+    r"|тестировщи|тестирован|тестувальник|тестуванн",
+    re.I,
+)
 SOFTWARE = re.compile(r"software|back-?\s?end|full-?\s?stack|web dev|proqram(çı|laş)|программист|разработчик", re.I)
 YEARS = re.compile(
     r"(?<!\d)(\d{1,2})(?:[.,]\d)?\s*\+?\s*(?:(?:-|–|to|ilə|до)\s*\d{1,2}\s*\+?\s*|ildən\s+\d{1,2}\s+)?"
@@ -159,6 +166,8 @@ def find_blockers(vacancy: Vacancy, result: Analysis, text: str) -> list[str]:
     internship = INTERN.search(vacancy.title) and (result.dotnet or SOFTWARE.search(vacancy.title))
     if not (DEVELOPER.search(vacancy.title) or internship):
         blockers.append("Не IT-должность")
+    if TESTING.search(vacancy.title):
+        blockers.append("QA и тестирование: на такие вакансии не откликаемся")
     if CITIZENS_ONLY.search(text):
         blockers.append("Только для граждан или резидентов США, либо нужен допуск")
     if vacancy.expires_at and vacancy.expires_at < datetime.now():
@@ -173,6 +182,15 @@ def find_blockers(vacancy: Vacancy, result: Analysis, text: str) -> list[str]:
     if GERMAN_REQUIRED.search(text):
         blockers.append("Нужен свободный немецкий")
     return blockers
+
+
+def has_enough_requirements(result: Analysis) -> bool:
+    return len(result.matched_skills) + len(result.missing_skills) >= MIN_REQUIREMENTS
+
+
+def decide(result: Analysis, min_match: int) -> str:
+    wanted = has_enough_requirements(result) and result.score >= min_match
+    return "match" if wanted or (result.level == "intern" and result.dotnet) else "near"
 
 
 def analyze(vacancy: Vacancy, min_match: int = 75) -> Analysis:
@@ -219,7 +237,7 @@ def analyze(vacancy: Vacancy, min_match: int = 75) -> Analysis:
 
     blockers = find_blockers(vacancy, result, text)
     internship = result.level == "intern" and (result.dotnet or bool(SOFTWARE.search(vacancy.title)))
-    enough = matched + missing >= MIN_REQUIREMENTS
+    enough = has_enough_requirements(result)
     if not blockers and not (result.dotnet or internship or (enough and result.score >= NEAR_MATCH)):
         blockers.append("Мало совпадений с CV")
     if blockers:
@@ -230,6 +248,5 @@ def analyze(vacancy: Vacancy, min_match: int = 75) -> Analysis:
     result.chance = max(1, min(60, round(result.score * factor)))
     if not enough:
         result.cons.append("В тексте мало требований, процент неточный")
-    wanted = (enough and result.score >= min_match) or (result.level == "intern" and result.dotnet)
-    result.decision = "match" if wanted else "near"
+    result.decision = decide(result, min_match)
     return result

@@ -118,3 +118,19 @@ def test_english_c1_lowers_the_match(vacancy):
 def test_request_for_a_subject_is_shown(vacancy):
     result = analyze(vacancy(description="C#, SQL, Git, REST. Please write the position in the subject line."))
     assert any("особую тему" in reason for reason in result.cons)
+
+
+@pytest.mark.parametrize("title", [
+    "Junior QA Engineer", "QA Automation Engineer (.NET)", "Software Engineer in Test", "SDET, C#", "Software Tester",
+    "Quality Assurance Intern", "Software Quality Engineer", "Test Automation Engineer", "Software Test Engineer",
+    "Python Developer & Tester", "QA mühəndis - təcrübəçi", "Тестировщик ПО", "Инженер по тестированию C#",
+])
+def test_testing_jobs_are_rejected(vacancy, title):
+    result = analyze(vacancy(title=title))
+    assert result.decision == "reject"
+    assert any(reason.startswith("QA и тестирование") for reason in result.cons)
+
+
+@pytest.mark.parametrize("title", ["C# Backend Developer Intern", "Latest .NET Developer Intern", "C# Intern, Contest Team"])
+def test_other_jobs_are_not_taken_for_testing(vacancy, title):
+    assert analyze(vacancy(title=title, description="C#, SQL and Git. You will write unit tests with our QA team.")).decision == "match"

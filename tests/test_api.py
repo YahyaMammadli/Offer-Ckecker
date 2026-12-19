@@ -108,3 +108,23 @@ def test_page_and_protection_headers(client):
 def test_analysis_is_stored_as_json(client):
     stored = json.loads(db.query_one("SELECT TOP 1 Analysis FROM Vacancies ORDER BY Id")["Analysis"])
     assert {"decision", "score", "chance", "breakdown"} <= stored.keys()
+
+
+def test_saving_other_settings_does_not_touch_vacancies(client, monkeypatch):
+    def fail(*_):
+        raise AssertionError("vacancies must stay as they are")
+
+    monkeypatch.setattr(pipeline, "analyze", fail)
+    monkeypatch.setattr(pipeline, "change_threshold", fail)
+    settings = client.get("/api/settings").json()
+    assert client.put("/api/settings", json={**settings, "daily_limit": 22}).json() == {"ok": True, "preparing": 0}
+    assert client.get("/api/settings").json()["daily_limit"] == 22
+
+
+def test_threshold_moves_vacancies_without_reading_them_again(client, monkeypatch):
+    monkeypatch.setattr(pipeline, "analyze", lambda *_: pytest.fail("vacancies must not be scored again"))
+    settings = client.get("/api/settings").json()
+    assert client.put("/api/settings", json={**settings, "min_match": 50}).json()["preparing"] == 1
+    assert len(items(client, "view=ready")) == 2
+    client.put("/api/settings", json={**settings, "min_match": 100})
+    assert db.query_one("SELECT Decision FROM Vacancies WHERE ExternalId = '2'")["Decision"] == "near"
